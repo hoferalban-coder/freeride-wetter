@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Freeride-Wetter</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Freeride"><meta name="theme-color" content="#a9c9e8">
+<title>Schneegspür</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Schneegspür"><meta name="theme-color" content="#a9c9e8">
 <link rel="stylesheet" href="stil.css"></head><body>
 <main>
 <div id="kopf" class="wolkig">
@@ -14,6 +14,7 @@
 <div id="bluebird"></div>
 <p id="stand" role="status">Lade Wettermodelle …</p>
 <div id="tage" class="leiste"></div>
+<div id="tag3d"></div>
 <div id="zeilen"></div>
 <section id="karte"></section>
 <a class="law" href="https://lawinen.report/"><span>Lawinenlagebericht</span><small>Vor jeder Tour lesen</small></a>
@@ -27,5 +28,5 @@
 <p class="klein">Getestet an Wintern, die die App beim Lernen nicht kannte. Neuschnee bleibt also schwierig. Ob sie besser ist als andere Apps, wird diesen Winter noch getestet.</p>
 <details class="info"><summary>Was bedeuten die Prozente?</summary><p>Wie oft es bei so einer Vorhersage in dieser Stunde früher wirklich geregnet oder geschneit hat. Geeicht ist das mit der Messstation in Neustift im Tal, am Berg kann es öfter schneien. „8 von 10“ heißt: So oft lag der Messwert bei ähnlichen Vorhersagen in diesem Bereich.</p></details></section>
 <section id="setup"></section>
-<footer>Privates Schulprojekt, ohne Gewähr. Kein Ersatz für den Lawinenlagebericht. Vorhersagedaten: <a href="https://open-meteo.com/">Open-Meteo.com</a>. Messwerte (ungeprüfte Rohdaten): <a href="https://lawinen.report/weather/stations">Lawinenwarndienst Tirol</a>. Niederschlag zum Eichen: <a href="https://data.hub.geosphere.at/">GeoSphere Austria</a>. Alle <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, eigene Berechnung. Schrift: Fraunces (<a href="schrift-lizenz.txt">OFL</a>).</footer>
+<footer>Privates Schulprojekt, ohne Gewähr. Kein Ersatz für den Lawinenlagebericht. Vorhersagedaten: <a href="https://open-meteo.com/">Open-Meteo.com</a>. Messwerte (ungeprüfte Rohdaten): <a href="https://lawinen.report/weather/stations">Lawinenwarndienst Tirol</a>. Niederschlag zum Eichen: <a href="https://data.hub.geosphere.at/">GeoSphere Austria</a>. Lagebericht: <a href="https://lawinen.report/">Lawinen.report</a>. Gelände in 3D: <a href="https://data.bev.gv.at/">BEV</a>, Luftbild: <a href="https://basemap.at/">basemap.at</a>. Alle <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, eigene Berechnung. Pisten, Lifte und Häuser: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (ODbL). Fernsicht: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>. Schrift: Fraunces (<a href="schrift-lizenz.txt">OFL</a>).</footer>
 </main><dialog id="grund" aria-label="Begründung"></dialog><script src="rechnen.js"></script><script src="szene.js"></script><script src="app-extra.js"></script><script src="karte.js"></script><script src="app.js"></script></body></html>
