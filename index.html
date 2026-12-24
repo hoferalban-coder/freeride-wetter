@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Freeride-Wetter</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Freeride">
+<meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0e1216" media="(prefers-color-scheme:dark)">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f7,#0e1216);--fl:light-dark(#fff,#1a2026);--t:light-dark(#14191e,#eef2f5);--t2:light-dark(#5b6670,#9aa6b0);--li:light-dark(#e3e7ea,#2b333b);--pow:light-dark(#cce3fd,#0f4a96);--rot:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:26px;margin:0;line-height:1.1}
+button{font:inherit;color:var(--t);background:var(--fl);border:1px solid var(--li);border-radius:10px;min-height:44px;padding:0 14px}
+#stand{color:var(--t2);font-size:14px;margin:6px 0 0}#stand.alt{color:var(--rot);font-weight:600}
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--li);border-radius:12px;padding:4px;margin:14px 0}
+.wahl button{border:0;background:none;border-radius:9px}.wahl [aria-pressed=true]{background:var(--fl);font-weight:600}
+section{background:var(--fl);border-radius:14px;padding:12px 12px 6px;margin-top:12px}h2{font-size:17px;margin:0}h3{font-size:14px;font-weight:500;color:var(--t2);margin:10px 0 4px}
+.r{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.tage{position:sticky;top:0;background:var(--bg);padding:calc(env(safe-area-inset-top)*0 + 8px) 12px;font-size:14px;font-weight:600;z-index:1}
+.r>div{padding:6px 0;border-radius:9px}.r b{display:block;font-size:20px;line-height:1.15;font-weight:650}.r small{display:block;color:var(--t2);font-size:13px;line-height:1.3}.r .c{font-size:12px;white-space:nowrap}.p{background:var(--pow)}.p small{color:var(--t)}
+footer{color:var(--t2);font-size:13px;margin-top:18px}footer p{margin:8px 0}a{color:inherit}.law{display:block;margin-top:12px;padding:12px;border-radius:14px;background:var(--fl);text-decoration:none;font-weight:600}
+</style></head><body><main>
+<header><h1>Freeride-Wetter</h1><button id="neu">Neu laden</button></header><p id="stand" role="status">Lade Wettermodelle …</p>
+<div class="wahl"><button id="g0">Schlick/Elfer</button><button id="g1">Stubaier Gletscher</button></div>
+<div id="inhalt"></div>
+<a class="law" href="https://lawinen.report/">Lawinenlagebericht öffnen</a>
+<footer><p>Klein darunter: Bereich, in dem früher bei ähnlichen Vorhersagen rund 8 von 10 Messwerten lagen. Blau: Chance auf 10 cm von 30 % oder mehr. Bei großen Schneemengen ist der Bereich unsicher.</p>
+<p>Temperatur und Wind: Mittel von 8 bis 16 Uhr. Böen: stärkste von 8 bis 16 Uhr. Gelernt mit Messwerten von November bis April.</p>
+<p>Privates Schulprojekt, ohne Gewähr. Kein Ersatz für den Lawinenlagebericht. Vorhersagedaten: <a href="https://open-meteo.com/">Open-Meteo.com</a>, Messdaten zum Lernen: <a href="https://lawinen.report/weather/archive">Lawinenwarndienst Tirol</a>, beide <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, eigene Berechnung.</p></footer>
+</main><script src="rechnen.js"></script><script>
+{
+const $ = i => document.getElementById(i), SPEICHER = "freeride-wetter";
+const GEBIETE = [
+  [["Neuschnee, 24 h bis 7 Uhr früh", [["schnee", "GGAL2", "Gallreideschrofen, 2180 m"], ["schnee", "FSEE2", "Schlicker Alm, 1645 m"]]],
+   ["Sennjoch, 2230 m", [["temp", "FSEE1", "Temperatur (°C)"], ["wind", "FSEE1", "Wind (km/h)"], ["boeen", "FSEE1", "Böen (km/h)"]]],
+   ["Elferspitze, 2440 m", [["temp", "NELF1", "Temperatur (°C)"], ["wind", "NELF1", "Wind (km/h)"], ["boeen", "NELF1", "Böen (km/h)"]]]],
+  [["Neuschnee, 24 h bis 7 Uhr früh", [["schnee", "NSGE2", "Eissee, 2620 m"]]],
+   ["Eissee, 2620 m", [["temp", "NSGE2", "Temperatur (°C)"], ["wind", "NSGE2", "Wind (km/h)"], ["boeen", "NSGE2", "Böen (km/h)"]]],
+   ["Schaufeljoch, 3160 m", [["temp", "NSGS1", "Temperatur (°C)"], ["wind", "NSGS1", "Wind (km/h)"], ["boeen", "NSGS1", "Böen (km/h)"]]]]];
+const lies = () => { try { return JSON.parse(localStorage.getItem(SPEICHER)); } catch { return null; } };
+const merke = d => { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch {} };
+const heute = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+let stand = lies(), gebiet = 0, laeuft = false, fehler = "";
+try { gebiet = +localStorage.getItem(SPEICHER + "-gebiet") || 0; } catch {}
+
+function zelle(z, g) {
+  if (!z) return "<div><b>–</b></div>";
+  const m = g === "wind" || g === "boeen" ? 3.6 : 1, f = x => String(Math.round(x * m) || 0).replace("-", "−");
+  const pow = g === "schnee" && z.ab10 >= .3;
+  return `<div${pow ? ' class="p"' : ""}><b>${f(z.wert)}${g === "schnee" ? " cm" : g === "temp" ? "°" : ""}</b><small>${f(z.von)} bis ${f(z.bis)}</small>${
+    g === "schnee" ? `<small class="c">10 cm: ${z.ab10 > .6 ? "&gt;60" : Math.round(z.ab10 * 20) * 5}%</small>` : ""}</div>`;
+}
+function zeige() {
+  [0, 1].forEach(i => $("g" + i).setAttribute("aria-pressed", i === gebiet));
+  if (!stand) { $("stand").textContent = fehler || "Lade Wettermodelle …"; $("stand").className = fehler ? "alt" : ""; return; }
+  const d = new Date(stand.zeit), alt = stand.heute !== heute() || Date.now() - d > 12 * 36e5;
+  $("stand").textContent = `Stand ${d.toLocaleString("de-AT", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}` +
+    (laeuft ? ", lädt neu …" : fehler ? `. ${fehler}` : alt ? ", veraltet" : "");
+  $("stand").className = !laeuft && (fehler || alt) ? "alt" : "";
+  const tage = [0, 1, 2, 3].map(n => { const t = new Date(stand.heute + "T12:00"); t.setDate(t.getDate() + n);
+    return `<div>${n === 0 && !(stand.heute !== heute()) ? "Heute" : t.toLocaleDateString("de-AT", {weekday: "short"})}<small>${t.getDate()}.${t.getMonth() + 1}.</small></div>`; }).join("");
+  $("inhalt").innerHTML = `<div class="r tage">${tage}</div>` + GEBIETE[gebiet].map(([titel, zeilen]) => `<section><h2>${titel}</h2>${zeilen.map(([g, st, name]) =>
+    `<h3>${name}</h3><div class="r">${[0, 1, 2, 3].map(n => zelle(stand.werte[`${st}|${g}|${n}`], g)).join("")}</div>`).join("")}</section>`).join("");
+}
+async function lade() {
+  if (laeuft) return;
+  laeuft = true; fehler = ""; zeige();
+  try {
+    const lern = await (await fetch("lernwerte.json")).json(), a = await fetch(adresse(lern), {cache: "no-store", signal: AbortSignal.timeout(40000)});
+    if (!a.ok) throw new Error(a.status);
+    const h = heute(), werte = rechne(await a.json(), lern, h);
+    if (!Object.keys(werte).length) throw new Error("leer");
+    stand = {zeit: Date.now(), heute: h, werte}; merke(stand);
+  } catch (e) { fehler = navigator.onLine === false ? "Kein Internet" : "Neue Daten konnten nicht geladen werden"; }
+  laeuft = false; zeige();
+}
+const auffrischen = () => { if (!stand || stand.heute !== heute() || Date.now() - stand.zeit > 36e5) lade(); else zeige(); };
+$("neu").onclick = lade;
+[0, 1].forEach(i => $("g" + i).onclick = () => { gebiet = i; try { localStorage.setItem(SPEICHER + "-gebiet", i); } catch {} zeige(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) auffrischen(); });
+zeige(); auffrischen();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script></body></html>
