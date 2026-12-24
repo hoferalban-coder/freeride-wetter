@@ -1,5 +1,5 @@
 {
-const $ = i => document.getElementById(i), SPEICHER = "freeride-wetter-2", ruhig = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const $ = i => document.getElementById(i), SPEICHER = "freeride-wetter-3", ruhig = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const MESS = "https://static.avalanche.report/weather_stations/stations.geojson";
 const ORTE = {
   schlick: {name: "Schlick", ort: "Sennjoch, 2230 m", schnee: "Schlicker Alm, 1645 m", hoehen: [["FSEE2", "Schlicker Alm, 1645 m"]]},
@@ -18,13 +18,13 @@ const versatz = () => { const n = stand ? Math.round((Date.parse(heute()) - Date
 const veraltet = () => stand && (Date.now() - stand.zeit > 12 * H || stand.heute !== heute());
 function art(s) {
   const nacht = sonnenhoehe(s.ms) < -1 ? "-n" : "";
-  if (s.anteil >= .5) return s.temp > 1 ? "regen" : s.cm >= 1.5 ? "schnee-stark" : "schnee";
+  if (s.nass) return s.temp > 1 ? "regen" : s.cm >= 1.5 ? "schnee-stark" : "schnee";
   return s.wolken < 25 ? "klar" + nacht : s.wolken < 70 ? "teils" + nacht : "wolkig";
 }
 const WORT = {klar: "Sonnig", "klar-n": "Klare Nacht", teils: "Teils bewölkt", "teils-n": "Teils bewölkt", wolkig: "Bewölkt", schnee: "Schneefall", "schnee-stark": "Starker Schneefall", regen: "Regen"};
 function tagesart(l) {
-  const t = l.slice(8, 17), m = k => t.reduce((a, s) => a + s[k], 0) / t.length, nass = m("anteil") >= .4;
-  return art({ms: t[4].ms, anteil: nass ? 1 : 0, temp: m("temp"), cm: m("cm"), wolken: m("wolken")});
+  const t = l.slice(8, 17), m = k => t.reduce((a, s) => a + s[k], 0) / t.length, nass = t.filter(s => s.nass).length >= 4;
+  return art({ms: t[4].ms, nass, temp: m("temp"), cm: m("cm"), wolken: m("wolken")});
 }
 const wert = (st, g, n) => stand.werte[`${st}|${g}|${n}`];
 const tagesstunden = n => stand.stunden[gebiet].slice(n * 24, n * 24 + 24);
@@ -37,7 +37,7 @@ function spruch(n, s, morgen, boe, istNacht) {
   if (cm >= 25) return "Da kommt richtig was runter!";
   if (cm >= 10) return "Schaut nach Powder aus.";
   if (boe >= 70) return `Oben pfeift's gscheid: Böen bis ${kmh(boe / 3.6)} km/h.`;
-  if (s.anteil >= .5) return s.temp > 1 ? "Regen. Heut wird's nass." : "Es schneit ein bissl.";
+  if (s.nass) return s.temp > 1 ? "Regen. Heut wird's nass." : "Es schneit ein bissl.";
   if (istNacht) return "Stirnlampe an, Ski sind gwachselt.";
   if (s.wolken < 25) return cm >= 3 ? "Bissl Neuschnee und Sonne. Schön!" : "Blauer Himmel, wenig Neues.";
   return cm >= 3 ? "Ein bissl Neuschnee geht sich aus." : "Kein Neuschnee in Sicht.";
@@ -59,14 +59,16 @@ function zeige() {
   $("jetzt").innerHTML = `<div><div class="wann">${stunde === null && istHeute ? "Jetzt" : (istHeute ? "Heute" : wtag(tag, {weekday: "long"})) + ", " + uhr(h.ms)}</div><div class="gross"><b>${z(frisch ? live.LT : h.temp)}°</b>${symbol(a)}</div><small>${o.ort}${frisch ? `<br>gemessen um ${uhr(live.ms)}` : ""}</small></div>
     <div class="rechts"><b>${WORT[a]}</b>Neuschnee ${neu ? z(neu.wert) + " cm" : "–"}<small>${bis}</small>Böen ${kmh(h.boeen)} km/h</div>`;
   const st = $("stunden"), weg = st.scrollLeft, schl = gebiet + tag;
-  st.innerHTML = l.slice(ab).map((x, k) => `<button data-h="${k + ab}" aria-pressed="${k + ab === i}" aria-label="${uhr(x.ms)}, ${z(x.temp)} Grad, ${WORT[art(x)]}">${z(x.temp)}°<em>${x.anteil >= .1 ? Math.round(x.anteil * 10) * 10 + " %" : ""}</em>${symbol(art(x))}<small>${istHeute && k === 0 ? "Jetzt" : uhr(x.ms)}</small></button>`).join("");
+  st.innerHTML = l.slice(ab).map((x, k) => `<button data-h="${k + ab}" aria-pressed="${k + ab === i}" aria-label="${uhr(x.ms)}, ${z(x.temp)} Grad, ${WORT[art(x)]}">${z(x.temp)}°<em>${x.chance >= .1 ? Math.round(x.chance * 10) * 10 + " %" : ""}</em>${symbol(art(x))}<small>${istHeute && k === 0 ? "Jetzt" : uhr(x.ms)}</small></button>`).join("");
   st.scrollLeft = st.dataset.s === schl ? weg : istHeute ? 0 : 7 * 58; st.dataset.s = schl;
 
   const tg = $("tage"), tw = tg.scrollLeft;
   tg.innerHTML = Array.from({length: TAGE - v}, (_, k) => { const n = k + v, d = tagesstunden(n), t = d.map(x => x.temp).filter(x => x != null), sn = wert(schnee, "schnee", n);
-    return `<button data-t="${n}" aria-pressed="${n === tag}"><b>${k === 0 && stand.heute <= heute() ? "Heute" : wtag(n, {weekday: "short"})}</b>${symbol(tagesart(d))}<span>${z(Math.max(...t))}°/${z(Math.min(...t))}°</span><i${sn?.wert >= .5 ? "" : ' class="null"'}>${sn ? z(sn.wert) + " cm" : "–"}</i></button>`; }).join("");
+    return `<button data-t="${n}" aria-pressed="${n === tag}"${n <= 3 && bluebird(stand, gebiet, n) ? ' class="blue"' : ""}><b>${k === 0 && stand.heute <= heute() ? "Heute" : wtag(n, {weekday: "short"})}</b>${symbol(tagesart(d))}<span>${z(Math.max(...t))}°/${z(Math.min(...t))}°</span><i${sn?.wert >= .5 ? "" : ' class="null"'}>${sn ? z(sn.wert) + " cm" : "–"}</i></button>`; }).join("");
   tg.scrollLeft = tw;
 
+  const bt = [0, 1, 2, 3].find(n => n >= v && bluebird(stand, gebiet, n));
+  $("bluebird").innerHTML = bt === undefined ? "" : `<button data-b="${bt}"><span><b>Bluebird ${bt === v ? "heute" : "am " + wtag(bt, {weekday: "long"})}!</b>${z(bluebird(stand, gebiet, bt))} cm frisch in zwei Tagen, dann Sonne</span><i>Feiern</i></button>`;
   const bereich = (w, f, e) => w ? `${f(w.von)} bis ${f(w.bis)} ${e}` : "–", ti = wert(haupt, "temp", tag), wi = wert(haupt, "wind", tag), bo = wert(haupt, "boeen", tag);
   const sab = Math.max(0, n7 * 24 - 16, v * 24 + (istHeute ? jetztI : 0)), voll = n7 ? stand.stunden[gebiet].slice(n7 * 24 - 16, n7 * 24 + 8).reduce((x, y) => x + y.cm, 0) : 0,
     mal = voll > .5 && neu ? neu.wert / voll : 1, fenster = stand.stunden[gebiet].slice(sab, n7 * 24 + 8).map(x => ({ms: x.ms, cm: x.cm * mal})), max = Math.max(2, ...fenster.map(x => x.cm)), sp = l.slice(ab).map(x => [x, uhr(x.ms, {hour: "2-digit"})]);
@@ -90,17 +92,32 @@ function zeige() {
   zeigeSzene(h, a, live, neu, boe);
 }
 
+const karte = new Wetterkarte($("karte"), {ruhig}); let kLaedt = false, kSichtbar = false;
+// Die Karte lädt erst, wenn man zu ihr scrollt, und höchstens alle 2 Stunden neu
+async function ladeKarte() {
+  if (kLaedt || !kSichtbar) return; kLaedt = true;
+  const alt = lies(SPEICHER + "-karte"), brauchbar = alt && Date.now() - alt.ms < 40 * H, los = d => karte.setze(d, stand?.lage, stand?.heute ?? heute());
+  if (brauchbar && !karte.daten) los(alt);
+  if (!brauchbar || Date.now() - alt.geladen > 2 * H) try {
+    const r = await fetch(karteAdresse(), {signal: AbortSignal.timeout(40000)}); if (!r.ok) throw new Error(r.status);
+    const d = karteKurz(await r.json()); merke(SPEICHER + "-karte", d); if (!karte.lauf) los(d);
+  } catch (x) { console.warn(x); karte.meldung("Karte konnte nicht geladen werden"); }
+  kLaedt = false;
+}
+new IntersectionObserver(e => { kSichtbar = e[0].isIntersecting; if (kSichtbar) ladeKarte(); else karte.stopp(); }, {rootMargin: "150px"}).observe($("karte"));
 let szeneVon = "", figurArt = "", flocken = {menge: 0, wind: 0};
 function zeigeSzene(h, a, live, neu, boe) {
+  karte.ort(gebiet, ORTE[gebiet].name);
   if (szeneVon !== gebiet) { $("szene").innerHTML = szene(gebiet); szeneVon = gebiet; figurArt = ""; }
   const k = $("kopf");
   if (!h) { k.className = "wolkig"; return figur("steht"); }
   const hoch = sonnenhoehe(h.ms), nacht = hoch < -5, basis = a.startsWith("schnee") || a === "regen" ? "schnee" : a.startsWith("klar") || a.startsWith("teils") ? "klar" : "wolkig";
-  k.className = nacht ? "nacht " + basis : hoch < 5 && basis === "klar" ? "daemmer klar" : basis;
+  k.className = nacht ? "nacht " + basis : hoch < 5 && basis === "klar" ? "daemmer klar" : basis + "";
+  if (a.startsWith("teils")) k.classList.add("teils");
   document.querySelector("meta[name=theme-color]").content = getComputedStyle(k).getPropertyValue("--h1").trim();
   const std = ((h.ms / H + 1) % 24 + 24) % 24, x = 40 + (std - 7) / 10 * 320;
   $("sonne").setAttribute("transform", `translate(${Math.min(320, Math.max(80, x))} ${Math.max(40, 96 - hoch * 3)})`); $("sonne").style.opacity = hoch > -5 ? 1 : 0;
-  $("spruch").textContent = spruch(tag, h, neu, boe, nacht);
+  $("spruch").innerHTML = `${bluebird(stand, gebiet, tag) && !nacht && stunde === null ? "Bluebird! Frischer Schnee und Sonne." : spruch(tag, h, neu, boe, nacht)}<u>Warum?</u>`;
   figur((boe >= 70 && (neu?.wert ?? 0) < 5) || (basis === "wolkig" && (neu?.wert ?? 0) < 3) ? "steht" : "faehrt");
   flocken = {menge: basis === "schnee" && a !== "regen" ? Math.min(150, 45 + h.cm * 45) : 0, wind: Math.sin((h.richtung + 180) * Math.PI / 180) * Math.min(4, (h.wind ?? 0) * .4)};
   schneien();
@@ -112,6 +129,31 @@ function figur(wie) {
     : `<g transform="translate(266 196) rotate(9) scale(.84)"><g class="dreh"><g class="gleiten"><g class="staub">${staub}</g>${FAHRER}</g></g></g>`;
 }
 function springe() { const d = document.querySelector("#figur .dreh"); if (!d || ruhig) return; d.classList.remove("sprung"); d.getBoundingClientRect(); d.classList.add("sprung"); }
+
+function warum() {
+  const o = ORTE[gebiet], {haupt, schnee} = GEBIETE[gebiet], v = versatz(), jetztI = Math.floor((Date.now() - tagesstunden(tag)[0].ms) / H), n7 = tag === v && jetztI >= 7 && jetztI < 24 && tag + 1 < TAGE ? tag + 1 : tag;
+  const neu = wert(schnee, "schnee", n7), ti = wert(haupt, "temp", tag), s = neu && neu.wert >= 2, w = s ? neu : ti, e = s ? "cm" : "°C"; if (!w) return;
+  const von = s ? Math.max(0, n7 * 24 - 16) : tag * 24 + 8, bis = s ? n7 * 24 + 8 : tag * 24 + 16, l = wetterlage(stand.lage, von, bis, s || stand.stunden[gebiet].slice(von, bis).filter(x => x.nass).length >= 3);
+  const m = [...w.mod].sort((a, b) => a[1] - b[1]), a = m[0], b = m[m.length - 1], weit = s ? b[1] - a[1] > Math.max(6, w.wert) : b[1] - a[1] > 5, d = w.wert - w.roh, klein = Math.abs(d) < (s ? 1 : .5);
+  $("grund").innerHTML = `<h2>Warum ${s ? z(w.wert) + " cm Neuschnee" : z(w.wert) + " °C"}?</h2><p class="klein">${s ? `${o.schnee}, 24 Stunden bis ${wtag(n7, {weekday: "long"})} 7 Uhr` : `${o.ort}, ${tag === v ? "heute" : wtag(tag, {weekday: "long"})} 8 bis 16 Uhr`}</p>
+   ${l ? `<h3>Das Wetter</h3><p>${l.text}${l.nullgrad != null ? ` Null Grad hat es auf etwa ${Math.round(l.nullgrad / 100) * 100} m.` : ""}</p>` : ""}
+   <h3>Die Modelle</h3><p>${m.length} Wettermodelle, ${weit ? "und sie sind sich nicht einig" : "ziemlich einig"}: ${NAMEN[a[0]] ?? a[0]} sagt ${z(a[1])}, ${NAMEN[b[0]] ?? b[0]} sagt ${z(b[1])} ${e}.</p>${punkte(m, w.wert, e, z)}
+   <h3>Die Erfahrung</h3><p>${klein ? "Die Korrektur für diesen Ort ändert dieses Mal fast nichts." : `Ohne Korrektur wären es ${z(w.roh)} ${e}. An diesem Ort rechnen die Modelle meistens ${s ? (d > 0 ? "zu wenig Schnee" : "zu viel Schnee") : (d > 0 ? "zu kalt" : "zu warm")}, darum ${s ? z(w.wert) + " cm" : z(w.wert) + " °C"}.`}</p>
+   ${weit || tag >= 4 ? `<p class="klein">Darum ist die Zahl unsicher. Realistisch sind ${z(w.von)} bis ${z(w.bis)} ${e}.</p>` : ""}<button class="zu" data-zu>Alles klar</button>`;
+  $("grund").tabIndex = -1; $("grund").showModal(); $("grund").focus();
+}
+function feiern(n) {
+  const cm = bluebird(stand, gebiet, n); if (!cm) return;
+  tag = n; stunde = null; zeige(); feier(ORTE[gebiet].name, n === versatz() ? "Heute" : wtag(n, {weekday: "long"}), z(cm), ruhig);
+}
+// Von selbst nur einmal je Bluebird-Tag
+function vielleichtFeiern() {
+  if (!stand || veraltet() || document.hidden || document.querySelector("dialog[open]")) return; const v = versatz();
+  for (const g of [gebiet, ...Object.keys(ORTE)]) for (let n = v; n <= 3; n++) if (bluebird(stand, g, n)) {
+    const d = wtag(n, {day: "numeric", month: "numeric", year: "numeric"}); if (lies(SPEICHER + "-feier") === d) return;
+    merke(SPEICHER + "-feier", d); gebiet = g; setTimeout(() => feiern(n), 900); return;
+  }
+}
 
 let bildLauf = 0;
 function schneien() {
@@ -128,20 +170,22 @@ function schneien() {
 async function lade() {
   if (laeuft) return; laeuft = true; fehler = ""; zeige();
   const holMess = fetch(MESS, {signal: AbortSignal.timeout(20000)}).then(r => r.ok ? r.json() : Promise.reject()).then(d => Object.fromEntries(d.features.map(f => f.properties).filter(p => /^(FSEE|NELF|GGAL|NSG|NDAU)/.test(p["LWD-Nummer"]))
-    .map(p => [p["LWD-Nummer"], {ms: Date.parse(p.date), LT: p.LT, HS: p.HS, HSD24: p.HSD24}]))).catch(() => null);
+    .map(p => [p["LWD-Nummer"], {ms: Date.parse(p.date), LT: p.LT, HS: p.HS, HSD24: p.HSD24, HSD48: p.HSD48}]))).catch(() => null);
+  const holLage = fetch(LAGE, {signal: AbortSignal.timeout(20000)}).then(r => r.ok ? r.json() : Promise.reject()).then(d => lageKurz(d, heute())).catch(() => null);
   try {
     const lern = await (await fetch("lernwerte.json")).json(), a = await fetch(adresse(lern), {cache: "no-store", signal: AbortSignal.timeout(40000)});
     if (!a.ok) throw new Error(a.status);
     const h = heute(), roh = await a.json(), werte = rechne(roh, lern, h); if (!Object.keys(werte).length) throw new Error("leer");
     const st = Object.fromEntries(Object.keys(ORTE).map(g => [g, stunden(roh, lern, h, g).map(s => Object.fromEntries(Object.entries(s).map(([k, x]) => [k, k === "ms" || x === null ? x : +x.toFixed(2)])))]));
-    stand = {zeit: Date.now(), heute: h, werte, stunden: st, mess: await holMess ?? stand?.mess}; tag = 0; stunde = null; merke(SPEICHER, stand);
-  } catch { fehler = navigator.onLine === false ? "Kein Internet" : "Neue Daten konnten nicht geladen werden"; const m = await holMess; if (m && stand) { stand.mess = m; merke(SPEICHER, stand); } }
-  laeuft = false; zeige();
+    stand = {zeit: Date.now(), heute: h, werte, stunden: st, mess: await holMess ?? stand?.mess, lage: await holLage}; tag = 0; stunde = null; merke(SPEICHER, stand);
+  } catch (x) { console.warn(x); fehler = navigator.onLine === false ? "Kein Internet" : "Neue Daten konnten nicht geladen werden"; const m = await holMess; if (m && stand) { stand.mess = m; merke(SPEICHER, stand); } }
+  laeuft = false; zeige(); if (!fehler) vielleichtFeiern();
 }
-const auffrischen = () => { if (!stand || stand.heute !== heute() || Date.now() - stand.zeit > H) lade(); else zeige(); };
+const auffrischen = () => { if (!stand || stand.heute !== heute() || Date.now() - stand.zeit > H) lade(); else { zeige(); vielleichtFeiern(); } };
 
 document.addEventListener("click", e => {
-  const b = e.target.closest("button"); if (e.target.closest("#figur")) return springe(); if (!b) return;
+  const b = e.target.closest("button"); if (e.target.closest("#figur")) return springe(); if (e.target.id === "grund") return $("grund").close(); if (!b || b.id === "fzu") return;
+  if (b.id === "spruch") return warum(); if ("zu" in b.dataset) return $("grund").close(); if (b.dataset.b) return feiern(+b.dataset.b);
   if (b.id === "neu") return lade();
   if (b.dataset.g) { gebiet = b.dataset.g; stunde = null; merke(SPEICHER + "-gebiet", gebiet); }
   else if (b.dataset.t) { tag = +b.dataset.t; stunde = null; }
@@ -154,8 +198,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) auff
 addEventListener("resize", schneien);
 
 document.body.insertAdjacentHTML("afterbegin", DEFS);
-$("setup").innerHTML = `<svg class="ich" viewBox="-60 -170 125 172" aria-hidden="true">${STEHT}</svg><div><h2>Stubai Local</h2><small>Gebaut für die eigenen Lines</small>
-<dl><dt>Ski</dt><dd>Head Kore 112 Ti</dd><dt>Jacke</dt><dd>Arc'teryx, Navy-Grün</dd><dt>Hose</dt><dd>Baggy, schwarz</dd><dt>Helm und Brille</dt><dd>Oakley, grüner Rahmen</dd></dl><p class="sign">A. H.</p></div>`;
+$("setup").innerHTML = `<svg class="grat" viewBox="0 0 340 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120V70l40-34 26 22 44-50 40 46 34-22 46 44 36-30 74 52v22z"/></svg><svg class="ich" viewBox="-60 -170 125 172" aria-hidden="true">${STEHT}</svg><div><h2>Stubai Local</h2>${UNTERSCHRIFT}</div>`;
 zeige(); auffrischen();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

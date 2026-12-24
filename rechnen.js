@@ -4,6 +4,8 @@ const STATIONEN = {FSEE1: [47.1377, 11.2961, 2230], FSEE2: [47.1544, 11.3032, 16
 const VAR = {temp: "temperature_2m", wind: "wind_speed_10m", boeen: "wind_gusts_10m", regen: "precipitation", wolken: "cloud_cover", richtung: "wind_direction_10m"};
 const H = 36e5, TAGE = 6;
 const VORLAUF = [1, 1, 2, 3, 5, 5];  // mit welchem gelernten Vorlauf jeder Tag gerechnet wird
+// Chance je Stunde aus Anteil der Modelle und mittlerer Menge, geeicht mit Messungen in Neustift/Milders (regenchance.py im Wetter-Tool)
+const REGEN = {1: [-2.471, 3.724, .964], 2: [-2.12, 3.059, .978], 3: [-2.558, 3.203, .659], 5: [-2.156, 2.526, .567]};
 const GEBIETE = {  // Hauptstation für Temperatur und Wind, Schneestation für Neuschnee
   schlick: {haupt: "FSEE1", schnee: "FSEE2"}, elfer: {haupt: "NELF1", schnee: "GGAL2"}, gletscher: {haupt: "NSGE2", schnee: "NSGE2"}};
 
@@ -47,13 +49,14 @@ function rechne(antwort, lern, heute) {
     for (const g of ["schnee", "temp", "wind", "boeen"]) for (let n = 0; n < TAGE; n++) {
       const l = lern[`${st}|${g}|${VORLAUF[n]}`]; if (!l) continue;
       const tag = new Date(Date.parse(heute + "T00:00Z") + n * 24 * H).toISOString().slice(0, 10);
-      let summe = 0, gew = 0, anzahl = 0;
+      let summe = 0, gew = 0, anzahl = 0, roh = 0; const mod = [];
       for (const [mo, [korr, w]] of Object.entries(l.modelle)) {
         const v = tageswert(antwort[s].hourly, mo, g, tag);
         if (v === null) continue;
-        summe += (g === "temp" ? v + korr : v * korr) * w; gew += w; anzahl++;
+        const k = g === "temp" ? v + korr : v * korr;
+        summe += k * w; gew += w; anzahl++; roh += v; mod.push([mo, +k.toFixed(1)]);
       }
-      if (anzahl >= 4) aus[`${st}|${g}|${n}`] = {wert: summe / gew, anzahl, ...spanne(summe / gew, l, g)};
+      if (anzahl >= 4) aus[`${st}|${g}|${n}`] = {wert: summe / gew, anzahl, roh: roh / anzahl, mod, ...spanne(summe / gew, l, g)};
     }
   });
   return aus;
@@ -78,8 +81,8 @@ function stunden(antwort, lern, heute, gebiet) {
       if (c !== null) { wolken += c; nw++; }
       if (d !== null && f !== null) { x += f * Math.sin(d * Math.PI / 180); y += f * Math.cos(d * Math.PI / 180); }
     }
-    const wind = misch("wind"), boe = misch("boeen");
-    aus.push({ms: start + i * H, temp: misch("temp"), wind, boeen: boe === null ? null : Math.max(boe, wind), anteil: n ? nass / n : 0,
+    const wind = misch("wind"), boe = misch("boeen"), [r0, r1, r2] = REGEN[v], chance = n ? 1 / (1 + Math.exp(-(r0 + r1 * nass / n + r2 * Math.log(mm / n + .05)))) : 0;
+    aus.push({ms: start + i * H, temp: misch("temp"), wind, boeen: boe === null ? null : Math.max(boe, wind), chance, nass: chance >= (v === 5 ? .3 : .4) ? 1 : 0,
       cm: n ? cm / n : 0, mm: n ? mm / n : 0, wolken: nw ? wolken / nw : 50, richtung: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360});
   }
   return aus;

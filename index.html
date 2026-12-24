@@ -4,19 +4,28 @@
 <link rel="stylesheet" href="stil.css"></head><body>
 <main>
 <div id="kopf" class="wolkig">
+ <div id="himmel" aria-hidden="true"><img src="wolke-1.webp" alt=""><img src="wolke-2.webp" alt=""><img src="wolke-dunkel.webp" alt=""></div>
  <div id="szene"></div>
  <nav id="gebiete" aria-label="Skigebiet"></nav>
  <div id="jetzt"></div>
  <div id="stunden" class="leiste"></div>
- <div id="platz"><p id="spruch"></p></div>
+ <div id="platz"><button id="spruch"></button></div>
 </div>
+<div id="bluebird"></div>
 <p id="stand" role="status">Lade Wettermodelle …</p>
 <div id="tage" class="leiste"></div>
 <div id="zeilen"></div>
+<section id="karte"></section>
 <a class="law" href="https://lawinen.report/"><span>Lawinenlagebericht</span><small>Vor jeder Tour lesen</small></a>
+<section id="geschichte"><h2>Die Geschichte dahinter</h2>
+<p class="vor">Jede Wetter-App sagt etwas anderes. Aber welche hat am Berg recht? Aus dieser Frage ist diese App entstanden.</p>
+<h3>Alte Vorhersagen</h3><p>Am Anfang standen 509 Wintertage. Für jeden davon wurde nachgeschaut, was 15 Wettermodelle aus aller Welt vorhergesagt hatten.</p>
+<h3>Was wirklich war</h3><p>Der Lawinenwarndienst Tirol misst am Berg, zum Beispiel am Sennjoch, auf der Elferspitze und am Eissee. Über 250.000 Mal wurden Vorhersage und Messung verglichen.</p>
+<h3>Aus Fehlern lernen</h3><p>So kennt die App die Schwächen jedes Modells an genau diesem Ort. Rechnet eines dort immer zu warm, zieht sie das ab. Bei Temperatur und Wind zählen Modelle mehr, die öfter richtig lagen.</p>
+<h3>Jedes Mal neu</h3><p>Beim Öffnen holt sie die neuesten Modelle, korrigiert sie und mischt daraus eine Vorhersage. Das passiert direkt auf deinem Handy.</p>
+<h3>Bringt das was?</h3><table><tr><th>Fehler einen Tag vorher</th><th>Modelle im Schnitt</th><th>App</th></tr><tr><td>Temperatur</td><td>2,5 °C</td><td>1,1 °C</td></tr><tr><td>Böen</td><td>13 km/h</td><td>9 km/h</td></tr><tr><td>Neuschnee</td><td>1,7 cm</td><td>1,6 cm</td></tr></table>
+<p class="klein">Getestet an Wintern, die die App beim Lernen nicht kannte. Neuschnee bleibt also schwierig. Ob sie besser ist als andere Apps, wird diesen Winter noch getestet.</p>
+<details class="info"><summary>Was bedeuten die Prozente?</summary><p>Wie oft es bei so einer Vorhersage in dieser Stunde früher wirklich geregnet oder geschneit hat. Geeicht ist das mit der Messstation in Neustift im Tal, am Berg kann es öfter schneien. „8 von 10“ heißt: So oft lag der Messwert bei ähnlichen Vorhersagen in diesem Bereich.</p></details></section>
 <section id="setup"></section>
-<details class="info"><summary>Wie die App rechnet</summary>
-<p>Sie mischt bis zu 15 Wettermodelle. Jedes wird mit den Fehlern korrigiert, die es in früheren Wintern an genau dieser Messstation gemacht hat. „8 von 10“ heißt: So oft lag der Messwert bei ähnlichen Vorhersagen in diesem Bereich.</p>
-<p>Die Prozente bei den Stunden zeigen, wie viele der Modelle Niederschlag rechnen. Neuschnee gilt für 24 Stunden bis 7 Uhr früh, bei großen Mengen ist er unsicher. Gelernt wurde mit Messwerten von November bis April.</p>
-<p>Privates Schulprojekt, ohne Gewähr. Kein Ersatz für den Lawinenlagebericht. Vorhersagedaten: <a href="https://open-meteo.com/">Open-Meteo.com</a>. Messwerte (ungeprüfte Rohdaten): <a href="https://lawinen.report/weather/stations">Lawinenwarndienst Tirol</a>. Beide <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, eigene Berechnung.</p></details>
-</main><script src="rechnen.js"></script><script src="szene.js"></script><script src="app.js"></script></body></html>
+<footer>Privates Schulprojekt, ohne Gewähr. Kein Ersatz für den Lawinenlagebericht. Vorhersagedaten: <a href="https://open-meteo.com/">Open-Meteo.com</a>. Messwerte (ungeprüfte Rohdaten): <a href="https://lawinen.report/weather/stations">Lawinenwarndienst Tirol</a>. Niederschlag zum Eichen: <a href="https://data.hub.geosphere.at/">GeoSphere Austria</a>. Alle <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, eigene Berechnung. Schrift: Fraunces (<a href="schrift-lizenz.txt">OFL</a>).</footer>
+</main><dialog id="grund" aria-label="Begründung"></dialog><script src="rechnen.js"></script><script src="szene.js"></script><script src="app-extra.js"></script><script src="karte.js"></script><script src="app.js"></script></body></html>
