@@ -1,13 +1,16 @@
 // Gleiche Rechnung wie vorhersage.py im Wetter-Tool: Modelle korrigieren, mischen, Bereich bestimmen.
 const STATIONEN = {FSEE1: [47.1377, 11.2961, 2230], FSEE2: [47.1544, 11.3032, 1645], NELF1: [47.0827, 11.3135, 2440],
   GGAL2: [47.0523, 11.3355, 2180], NSGE2: [46.9948, 11.1198, 2620], NSGS1: [46.9772, 11.1109, 3160]};
-const VAR = {temp: "temperature_2m", wind: "wind_speed_10m", boeen: "wind_gusts_10m", regen: "precipitation"};
-const H = 36e5;
+const VAR = {temp: "temperature_2m", wind: "wind_speed_10m", boeen: "wind_gusts_10m", regen: "precipitation", wolken: "cloud_cover", richtung: "wind_direction_10m"};
+const H = 36e5, TAGE = 6;
+const VORLAUF = [1, 1, 2, 3, 5, 5];  // mit welchem gelernten Vorlauf jeder Tag gerechnet wird
+const GEBIETE = {  // Hauptstation für Temperatur und Wind, Schneestation für Neuschnee
+  schlick: {haupt: "FSEE1", schnee: "FSEE2"}, elfer: {haupt: "NELF1", schnee: "GGAL2"}, gletscher: {haupt: "NSGE2", schnee: "NSGE2"}};
 
 function adresse(lern) {
   const modelle = [...new Set(Object.values(lern).flatMap(l => Object.keys(l.modelle)))], s = Object.values(STATIONEN);
   return "https://api.open-meteo.com/v1/forecast?latitude=" + s.map(x => x[0]) + "&longitude=" + s.map(x => x[1]) + "&elevation=" + s.map(x => x[2]) +
-    "&hourly=" + Object.values(VAR) + "&models=" + modelle + "&wind_speed_unit=ms&timezone=UTC&past_days=2&forecast_days=5";
+    "&hourly=" + Object.values(VAR) + "&models=" + modelle + "&wind_speed_unit=ms&timezone=UTC&past_days=1&forecast_days=7";
 }
 
 // h: Stundenwerte einer Station, tag: "2026-12-24". Alle Uhrzeiten in MEZ (UTC+1), wie beim Lernen.
@@ -41,8 +44,8 @@ function spanne(wert, l, groesse) {
 function rechne(antwort, lern, heute) {
   const aus = {};
   Object.keys(STATIONEN).forEach((st, s) => {
-    for (const g of ["schnee", "temp", "wind", "boeen"]) for (let n = 0; n < 4; n++) {
-      const l = lern[`${st}|${g}|${Math.max(n, 1)}`]; if (!l) continue;
+    for (const g of ["schnee", "temp", "wind", "boeen"]) for (let n = 0; n < TAGE; n++) {
+      const l = lern[`${st}|${g}|${VORLAUF[n]}`]; if (!l) continue;
       const tag = new Date(Date.parse(heute + "T00:00Z") + n * 24 * H).toISOString().slice(0, 10);
       let summe = 0, gew = 0, anzahl = 0;
       for (const [mo, [korr, w]] of Object.entries(l.modelle)) {
@@ -55,4 +58,38 @@ function rechne(antwort, lern, heute) {
   });
   return aus;
 }
-if (typeof module !== "undefined") module.exports = {adresse, rechne};
+// Stundenverlauf eines Gebiets ab heute 0 Uhr MEZ, mit denselben Korrekturen und Gewichten.
+function stunden(antwort, lern, heute, gebiet) {
+  const {haupt, schnee} = GEBIETE[gebiet], st = Object.keys(STATIONEN), a = antwort[st.indexOf(haupt)].hourly, b = antwort[st.indexOf(schnee)].hourly;
+  const start = Date.parse(heute + "T00:00Z") - H, i0 = Math.round((start - Date.parse(a.time[0] + "Z")) / H), aus = [];
+  for (let i = 0; i < TAGE * 24; i++) {
+    const v = VORLAUF[Math.floor(i / 24)], k = i0 + i, hol = (h, g, mo) => h[VAR[g] + "_" + mo]?.[k] ?? null;
+    const misch = (g) => {
+      let s = 0, w = 0;
+      for (const [mo, [korr, gew]] of Object.entries(lern[`${haupt}|${g}|${v}`].modelle)) {
+        const x = hol(a, g, mo); if (x !== null) { s += (g === "temp" ? x + korr : x * korr) * gew; w += gew; }
+      }
+      return w ? s / w : null;
+    };
+    let n = 0, nass = 0, cm = 0, mm = 0, wolken = 0, nw = 0, x = 0, y = 0;
+    for (const [mo, [korr]] of Object.entries(lern[`${schnee}|schnee|${v}`].modelle)) {
+      const p = hol(b, "regen", mo), t = hol(b, "temp", mo), c = hol(a, "wolken", mo), d = hol(a, "richtung", mo), f = hol(a, "wind", mo);
+      if (p !== null && t !== null) { n++; if (p >= .1) nass++; mm += p; if (t <= 1) cm += p * korr; }
+      if (c !== null) { wolken += c; nw++; }
+      if (d !== null && f !== null) { x += f * Math.sin(d * Math.PI / 180); y += f * Math.cos(d * Math.PI / 180); }
+    }
+    const wind = misch("wind"), boe = misch("boeen");
+    aus.push({ms: start + i * H, temp: misch("temp"), wind, boeen: boe === null ? null : Math.max(boe, wind), anteil: n ? nass / n : 0,
+      cm: n ? cm / n : 0, mm: n ? mm / n : 0, wolken: nw ? wolken / nw : 50, richtung: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360});
+  }
+  return aus;
+}
+
+// Sonnenhöhe in Grad für das Stubaital (Näherung, auf etwa 1 Grad genau)
+function sonnenhoehe(ms) {
+  const tag = ms / 864e5 - 10957.5, r = Math.PI / 180, L = 280.46 + .9856474 * tag, g = (357.528 + .9856003 * tag) * r;
+  const lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, eps = 23.439 * r, dek = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), stw = (280.46062 + 360.98564737 * tag + 11.3) * r - ra;
+  return Math.asin(Math.sin(47.1 * r) * Math.sin(dek) + Math.cos(47.1 * r) * Math.cos(dek) * Math.cos(stw)) / r;
+}
+if (typeof module !== "undefined") module.exports = {adresse, rechne, stunden, sonnenhoehe};
