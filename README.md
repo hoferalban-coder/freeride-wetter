@@ -1,4 +1,4 @@
-# Schneegspür (Freeride-Wetter)
+# Schneegspier (Freeride-Wetter)
 
 Web-App mit einer Freeride-Vorhersage für Schlick, Elfer, Serles und Stubaier Gletscher. Sie holt aktuelle Wettermodelle, korrigiert sie mit Erfahrungswerten aus früheren Wintern und mischt sie. Privates Schulprojekt, ohne Gewähr, kein Ersatz für den Lawinenlagebericht.
 
