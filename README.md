@@ -16,4 +16,8 @@ Quellen, für die App bearbeitet: Gelände [BEV](https://data.bev.gv.at/) ALS DT
 
 ## Abendtermine und Skigebiete
 
-Die Szenen in `abend.js` sind nachgestellt. Termine, Zeiten und Links in `abend.js` und `gebiet.js` stammen von den Seiten der Veranstalter und Bergbahnen, Stand 25.12.2026.
+Die Night of Colours ist nur ein Hinweis mit Link zur Schlick 2000. Die Rodelszene in `abend.js` ist nachgestellt. Termine, Zeiten und Links in `abend.js` und `gebiet.js` stammen von den Seiten der Veranstalter und Bergbahnen, Stand 25.12.2026.
+
+## Pisten, Lifte und Hütten
+
+`berg/*-wege.json` enthält Pisten, Lifte und Hütten je Gebiet. Quelle: © OpenStreetMap-Mitwirkende (ODbL), Höhen aus dem Geländemodell. `zeigen.js` zeichnet sie, holt sie beim Antippen heran und steuert das Mitfahren. Was gerade offen ist, steht nur auf der Seite des Skigebiets.

@@ -58,15 +58,15 @@ void main(){
   vec2 u=(vP.xz+3584.)/7168.;float D=distance(vP,uAug);
   vec3 n0=texture(uNorm,u).xyz*2.-1.;n0.y=sqrt(max(1.-dot(n0.xz,n0.xz),.0));n0=normalize(n0);
   float e=1./2048.,f0=texture(uFein,u).r,fx=texture(uFein,u+vec2(e,0)).r-texture(uFein,u-vec2(e,0)).r,fz=texture(uFein,u+vec2(0,e)).r-texture(uFein,u-vec2(0,e)).r;
-  vec3 n=normalize(n0+vec3(-fx,0,-fz)*mix(1.55,.35,smoothstep(260.,40.,D)));
+  vec3 pk=texture(uPiste,u).rgb;float glatt=smoothstep(-2.,3.,(pk.g*255.-128.)/3.);vec3 n=normalize(n0+vec3(-fx,0,-fz)*mix(1.55,.35,smoothstep(260.,40.,D))*(1.-.93*glatt));
   vec3 m=texture(uMaske,u).rgb;float fels=texture(uFels,u).r,sd=0.,la=0.,ao=m.b*m.b*.75+.25*m.b;
   float nah=smoothstep(900.,60.,D),nn=smoothstep(170.,15.,D);
   // Kleinstruktur, damit der Schnee auch aus der Nähe lebt
   vec2 q=vP.xz;float w1=0.;
   // Piste: Abstand zum Rand (sd) und zur Mittellinie (la) in Metern
-  vec3 pk=texture(uPiste,u).rgb;sd=(pk.g*255.-128.)/3.;la=(pk.b*255.-128.)/3.;float piste=smoothstep(-1.,1.,sd+(rau(q*.45)-.5)*1.6);
-  if(D<1400.){float a=fbm(q*.045),b=fbm(q*.045+vec2(.07,0)),c=fbm(q*.045+vec2(0,.07));n=normalize(n+vec3(a-b,0,a-c)*nah*1.5*(1.-piste*.8));
-    if(D<200.){float s=.35;vec2 g=q*.55;a=rau(g)+.4*rau(g*3.1);b=rau(g+vec2(s,0))+.4*rau(g*3.1+vec2(s,0));c=rau(g+vec2(0,s))+.4*rau(g*3.1+vec2(0,s));n=normalize(n+vec3(a-b,0,a-c)*nn*mix(.2,.1+uSpur*.22,piste));}}
+  sd=(pk.g*255.-128.)/3.;la=(pk.b*255.-128.)/3.;float piste=smoothstep(-1.,1.,sd+(rau(q*.45)-.5)*1.6);
+  if(D<1400.){float a=fbm(q*.045),b=fbm(q*.045+vec2(.07,0)),c=fbm(q*.045+vec2(0,.07));n=normalize(n+vec3(a-b,0,a-c)*nah*1.5*(1.-piste*.95));
+    if(D<200.){float s=.35;vec2 g=q*.55;a=rau(g)+.4*rau(g*3.1);b=rau(g+vec2(s,0))+.4*rau(g*3.1+vec2(s,0));c=rau(g+vec2(0,s))+.4*rau(g*3.1+vec2(0,s));n=normalize(n+vec3(a-b,0,a-c)*nn*mix(.2,.035+uSpur*.07,piste));}}
   float fw=smoothstep(.9,.62,n0.y)*smoothstep(5200.,1500.,D),kl=0.,kf=0.;
   if(fw>.01){vec3 g=vec3(vP.x*.035,vP.y*.02,vP.z*.035);kl=r3(g)*.55+r3(g*2.7)*.3+r3(g*7.)*.15*smoothstep(1800.,400.,D);vec3 b=vec3(r3(g*2.7+vec3(.35,0,0))-r3(g*2.7-vec3(.35,0,0)),0.,r3(g*2.7+vec3(0,0,.35))-r3(g*2.7-vec3(0,0,.35)));n=normalize(n-b*fw*.75);
     if(D<900.){vec3 t=vP*vec3(.22,.12,.22);kf=r3(t)*.6+r3(t*3.)*.4;b=vec3(r3(t+vec3(.4,0,0))-r3(t-vec3(.4,0,0)),0.,r3(t+vec3(0,0,.4))-r3(t-vec3(0,0,.4)));n=normalize(n-b*fw*.6*smoothstep(900.,200.,D));}}
@@ -80,12 +80,12 @@ void main(){
   vec3 alb=mix(stein,schnee,s);
   m.r*=1.-piste;float wald=m.r*smoothstep(500.,2600.,D)*.9+m.r*.25;vec3 wf=mix(vec3(.022,.04,.028),vec3(.42,.47,.5),uBaumS*(.35+.4*rau(q*.09)));alb=mix(alb,wf,wald);s*=1.-wald;
   // zerfahrene Piste, Raupenrillen
-  if(piste>.01&&D<3200.){float g=1./1024.;vec2 L=vec2(texture(uPiste,u+vec2(g,0)).b-texture(uPiste,u-vec2(g,0)).b,texture(uPiste,u+vec2(0,g)).b-texture(uPiste,u-vec2(0,g)).b)*255./42.;float gut=smoothstep(.45,.8,length(L))*smoothstep(1.6,1.2,length(L))*piste;L/=max(length(L),.01);
+  if(piste>.01&&D<3200.){float g=1./1024.;vec2 L=vec2(texture(uPiste,u+vec2(g,0)).b-texture(uPiste,u-vec2(g,0)).b,texture(uPiste,u+vec2(0,g)).b-texture(uPiste,u-vec2(0,g)).b)*255./42.;float gut=smoothstep(34.,20.,abs(la))*smoothstep(.45,.8,length(L))*smoothstep(1.6,1.2,length(L))*piste;L/=max(length(L),.01);
     float b=la/5.4+.5,fb=fract(b)-.5,bahn=mod(floor(b),2.)*2.-1.,frisch=1.-uSpur*.75,fern=smoothstep(3200.,900.,D);
     alb*=1.+bahn*.03*frisch*gut*fern;                                                     // Bahnen der Pistenraupe, wie gemähter Rasen
     float na=(.5-abs(fb))*5.4,nw=.1+D*.0012;alb*=1.-.1*smoothstep(nw*2.,0.,na)*gut*frisch*smoothstep(1300.,200.,D);n=normalize(n+vec3(L.x,0,L.y)*sign(fb)*smoothstep(nw*3.,0.,na)*.28*gut*frisch*smoothstep(700.,80.,D));
     float ri=cos(la*18.)*smoothstep(75.,14.,D)*(1.-uSpur*.85);n=normalize(n+vec3(L.x,0,L.y)*ri*.17*gut);alb*=1.-.045*(.5+.5*sin(la*18.))*smoothstep(75.,14.,D)*(1.-uSpur*.85)*gut;   // Rillen
-    float sp=rau(vec2(la*1.5+fbm(q*.03)*3.5,la*.05+fbm(q*.013)*4.)),sf=rau(vec2(la*6.+fbm(q*.05)*9.,3.));alb*=1.-piste*uSpur*(.1*sp*smoothstep(1500.,200.,D)+.07*sf*smoothstep(160.,20.,D));n=normalize(n+vec3(L.x,0,L.y)*((sp-.5)*.24*smoothstep(500.,60.,D)+(sf-.5)*.2*smoothstep(110.,15.,D))*uSpur*piste);
+    float sp=rau(vec2(la*1.5+fbm(q*.03)*3.5,la*.05+fbm(q*.013)*4.)),sf=rau(vec2(la*6.+fbm(q*.05)*9.,3.));alb*=1.-piste*uSpur*(.1*sp*smoothstep(1500.,200.,D)+.07*sf*smoothstep(160.,20.,D));n=normalize(n+vec3(L.x,0,L.y)*((sp-.5)*.09*smoothstep(500.,60.,D)+(sf-.5)*.08*smoothstep(110.,15.,D))*uSpur*piste);
     float kn=smoothstep(2.4,.2,abs(sd));n=normalize(n+vec3(L.x,0,L.y)*sign(la)*kn*.3*smoothstep(900.,60.,D));}
   alb*=1.-.05*smoothstep(-3.5,-1.,sd)*smoothstep(.6,-1.,sd)*smoothstep(2200.,300.,D);
   // Lawinenspur
