@@ -53,16 +53,18 @@ layout(location=0) in vec3 aG;layout(location=1) in vec3 aK;uniform mat4 uVP;uni
 void main(){vec2 p=aK.xy+aG.xy*aK.z;p=clamp(p,vec2(-3580.),vec2(3580.));float h=uTeil<.5?hNah(p):0.;vP=vec3(p.x,h,p.y);
   gl_Position=uVP*vec4(p.x,h-aG.z*60.,p.y,1.);}`), kopf + hoch + wolk + `
 in vec3 vP;out vec4 o;
-uniform sampler2D uNorm,uFein,uFels,uMaske,uSchatten,uEreignis;uniform vec3 uFelsF;uniform float uNeu,uGrenze,uSpur,uBaumS,uEZeit,uFrisch;uniform vec4 uEBox;uniform vec4 uLampe[6];uniform vec4 uFig[8];uniform vec4 uZug[28];uniform vec4 uHeikel[4];uniform float uRot;uniform vec3 uLampeF;
+uniform sampler2D uNorm,uFein,uFels,uMaske,uSchatten,uEreignis,uPiste;uniform vec3 uFelsF;uniform float uNeu,uGrenze,uSpur,uBaumS,uEZeit,uFrisch;uniform vec4 uEBox;uniform vec4 uLampe[6];uniform vec4 uFig[8];uniform vec4 uZug[28];uniform vec4 uHeikel[4];uniform float uRot,uRotAb;uniform vec3 uLampeF;
 void main(){
   vec2 u=(vP.xz+3584.)/7168.;float D=distance(vP,uAug);
   vec3 n0=texture(uNorm,u).xyz*2.-1.;n0.y=sqrt(max(1.-dot(n0.xz,n0.xz),.0));n0=normalize(n0);
   float e=1./2048.,f0=texture(uFein,u).r,fx=texture(uFein,u+vec2(e,0)).r-texture(uFein,u-vec2(e,0)).r,fz=texture(uFein,u+vec2(0,e)).r-texture(uFein,u-vec2(0,e)).r;
   vec3 n=normalize(n0+vec3(-fx,0,-fz)*mix(1.55,.35,smoothstep(260.,40.,D)));
-  vec3 m=texture(uMaske,u).rgb;float fels=texture(uFels,u).r,piste=smoothstep(.25,.7,m.g),ao=m.b*m.b*.75+.25*m.b;
+  vec3 m=texture(uMaske,u).rgb;float fels=texture(uFels,u).r,sd=0.,la=0.,ao=m.b*m.b*.75+.25*m.b;
   float nah=smoothstep(900.,60.,D),nn=smoothstep(170.,15.,D);
   // Kleinstruktur, damit der Schnee auch aus der Nähe lebt
   vec2 q=vP.xz;float w1=0.;
+  // Piste: Abstand zum Rand (sd) und zur Mittellinie (la) in Metern
+  vec3 pk=texture(uPiste,u).rgb;sd=(pk.g*255.-128.)/3.;la=(pk.b*255.-128.)/3.;float piste=smoothstep(-1.,1.,sd+(rau(q*.45)-.5)*1.6);
   if(D<1400.){float a=fbm(q*.045),b=fbm(q*.045+vec2(.07,0)),c=fbm(q*.045+vec2(0,.07));n=normalize(n+vec3(a-b,0,a-c)*nah*1.5*(1.-piste*.8));
     if(D<200.){float s=.35;vec2 g=q*.55;a=rau(g)+.4*rau(g*3.1);b=rau(g+vec2(s,0))+.4*rau(g*3.1+vec2(s,0));c=rau(g+vec2(0,s))+.4*rau(g*3.1+vec2(0,s));n=normalize(n+vec3(a-b,0,a-c)*nn*mix(.2,.1+uSpur*.22,piste));}}
   float fw=smoothstep(.9,.62,n0.y)*smoothstep(5200.,1500.,D),kl=0.,kf=0.;
@@ -76,10 +78,16 @@ void main(){
   vec3 wiese=mix(vec3(.095,.085,.055),vec3(.06,.07,.035),rau(q*.02))*(.6+.8*fels);stein=mix(wiese,stein,smoothstep(.0,.35,1.-steil-.28+smoothstep(1700.,2300.,vP.y)*.4));
   stein=mix(stein,stein*.5+vec3(.4),(.12+.34*uNeu)*smoothstep(.2,.8,rau(q*.05))*grenze);
   vec3 alb=mix(stein,schnee,s);
-  float wald=m.r*smoothstep(500.,2600.,D)*.9+m.r*.25;vec3 wf=mix(vec3(.022,.04,.028),vec3(.42,.47,.5),uBaumS*(.35+.4*rau(q*.09)));alb=mix(alb,wf,wald);s*=1.-wald;
+  m.r*=1.-piste;float wald=m.r*smoothstep(500.,2600.,D)*.9+m.r*.25;vec3 wf=mix(vec3(.022,.04,.028),vec3(.42,.47,.5),uBaumS*(.35+.4*rau(q*.09)));alb=mix(alb,wf,wald);s*=1.-wald;
   // zerfahrene Piste, Raupenrillen
-  float fahr=0.;if(piste>.01&&D<700.){float r=sin((q.x*.8+q.y*.6)*7.)*smoothstep(90.,15.,D)*(1.-uSpur);n=normalize(n+vec3(r*.05,0,r*.04)*piste);}
-  alb*=1.-piste*uSpur*.07*(.5+fbm(q*.3));
+  if(piste>.01&&D<3200.){float g=1./1024.;vec2 L=vec2(texture(uPiste,u+vec2(g,0)).b-texture(uPiste,u-vec2(g,0)).b,texture(uPiste,u+vec2(0,g)).b-texture(uPiste,u-vec2(0,g)).b)*255./42.;float gut=smoothstep(.45,.8,length(L))*smoothstep(1.6,1.2,length(L))*piste;L/=max(length(L),.01);
+    float b=la/5.4+.5,fb=fract(b)-.5,bahn=mod(floor(b),2.)*2.-1.,frisch=1.-uSpur*.75,fern=smoothstep(3200.,900.,D);
+    alb*=1.+bahn*.03*frisch*gut*fern;                                                     // Bahnen der Pistenraupe, wie gemähter Rasen
+    float na=(.5-abs(fb))*5.4,nw=.1+D*.0012;alb*=1.-.1*smoothstep(nw*2.,0.,na)*gut*frisch*smoothstep(1300.,200.,D);n=normalize(n+vec3(L.x,0,L.y)*sign(fb)*smoothstep(nw*3.,0.,na)*.28*gut*frisch*smoothstep(700.,80.,D));
+    float ri=cos(la*18.)*smoothstep(75.,14.,D)*(1.-uSpur*.85);n=normalize(n+vec3(L.x,0,L.y)*ri*.17*gut);alb*=1.-.045*(.5+.5*sin(la*18.))*smoothstep(75.,14.,D)*(1.-uSpur*.85)*gut;   // Rillen
+    float sp=rau(vec2(la*1.5+fbm(q*.03)*3.5,la*.05+fbm(q*.013)*4.)),sf=rau(vec2(la*6.+fbm(q*.05)*9.,3.));alb*=1.-piste*uSpur*(.1*sp*smoothstep(1500.,200.,D)+.07*sf*smoothstep(160.,20.,D));n=normalize(n+vec3(L.x,0,L.y)*((sp-.5)*.24*smoothstep(500.,60.,D)+(sf-.5)*.2*smoothstep(110.,15.,D))*uSpur*piste);
+    float kn=smoothstep(2.4,.2,abs(sd));n=normalize(n+vec3(L.x,0,L.y)*sign(la)*kn*.3*smoothstep(900.,60.,D));}
+  alb*=1.-.05*smoothstep(-3.5,-1.,sd)*smoothstep(.6,-1.,sd)*smoothstep(2200.,300.,D);
   // Lawinenspur
   float l0=1.;vec2 eu=(vP.xz-uEBox.xy)/uEBox.zw;float ab=0.;if(uEZeit>0.&&eu.x>0.&&eu.y>0.&&eu.x<1.&&eu.y<1.){vec4 ev=texture(uEreignis,eu);float da=smoothstep(.0,.03,uEZeit-ev.r)*smoothstep(.04,.3,ev.g);
     float an=ev.b*step(.004,uEZeit);float kn=fbm(q*.16);ab=max(da,an*.8);alb=mix(alb,vec3(.6,.64,.69)*(.72+.5*kn),ab*.85*max(s,.4));n=normalize(n+vec3(kn-.5,0,fbm(q*.16+9.)-.5)*ab*1.1);
@@ -97,9 +105,9 @@ void main(){
   c+=uLichtF*sch*s*pow(max(dot(n,hv),0.),24.)*.05;
   if(D<70.&&s>.4){vec2 g=floor(q*16.);float k=hash(g),t=pow(max(dot(normalize(n+(vec3(hash(g+3.),hash(g+7.),hash(g+13.))-.5)*1.1),hv),0.),90.);c+=uLichtF*sch*step(.95,k)*t*5.*smoothstep(70.,12.,D)*(.5+uFrisch)*smoothstep(.5,.1,length(fract(q*16.)-.5));}
   for(int i=0;i<6;i++){vec3 d=uLampe[i].xyz-vP;float r=dot(d,d);c+=alb*uLampeF*uLampe[i].w*max(dot(n,normalize(d+vec3(0,4,0))),0.)*900./(r+500.)*exp(-r/90000.);}
-  // Hänge ab 30 Grad, deren Richtung und Höhe zu den Problemen im Lagebericht passen
-  if(uRot>0.){float st=smoothstep(.875,.855,n0.y)*smoothstep(.42,.5,n0.y),an=mod(atan(n0.x,-n0.z)/.7853982+8.5,8.),tr=0.;int sk=int(an);for(int i=0;i<4;i++){vec4 g=uHeikel[i];if(g.z<.5)continue;if((int(g.z+.5)>>sk&1)==1)tr=max(tr,smoothstep(g.x-40.,g.x+40.,vP.y)*smoothstep(g.y+40.,g.y-40.,vP.y));}
-    float f=st*tr*uRot;f*=.5+.16*step(.5,fract((q.x+q.y+vP.y)*.022));c=mix(c,vec3(1.25,.09,.05)*(dot(c,vec3(.34))*.75+.13),f);}
+  // Vorab berechnete Hänge nahe am Skigebiet (Rot-Kanal: ab welcher Stufe), Richtung und Höhe müssen zum Lagebericht passen
+  if(uRot>0.){float an=mod(atan(n0.x,-n0.z)/.7853982+8.5,8.),tr=0.;int sk=int(an);for(int i=0;i<4;i++){vec4 g=uHeikel[i];if(g.z<.5)continue;if((int(g.z+.5)>>sk&1)==1)tr=max(tr,smoothstep(g.x-40.,g.x+40.,vP.y)*smoothstep(g.y+40.,g.y-40.,vP.y));}
+    tr=max(tr,smoothstep(.8,.9,pk.r));float f=smoothstep(uRotAb-.05,uRotAb+.05,pk.r)*tr*uRot;f*=.46+.16*step(.5,fract((q.x+q.y+vP.y)*.022))+.3*smoothstep(uRotAb+.17,uRotAb+.05,pk.r);c=mix(c,vec3(1.25,.09,.05)*(dot(c,vec3(.34))*.75+.13),f);}
   o=vec4(aus(dunst(c,vP)),1.);}`];
 BERG.P.ferne = [vs(`${hoch}
 layout(location=0) in vec2 aG;uniform mat4 uVP;out vec3 vP;
@@ -177,6 +185,7 @@ void main(){vec2 p=vU*2.-1.;vec3 r=uV+uR*p.x*uTan.x+uU*p.y*uTan.y;float lr=lengt
       float be=exp(-s*.0085)+.28*exp(-s*.0018),h=clamp((q.y-uBasis)/uDicke,0.,1.);
       vec3 c=uLichtF*be*ph*1.35*(1.-.55*exp(-k*9.))+uAmbient*(.55+.75*h);float e=exp(-k*st*.0105);S+=T*(1.-e)*c;tm+=T*(1.-e)*t;tw+=T*(1.-e);T*=e;if(T<.02)break;}}
   float A=1.-T;if(A<.003){o=vec4(0);return;}vec3 c=S/A;c=dunst(c,uAug+d*(tm/max(tw,1e-4)));A*=smoothstep(25000.,14000.,t0);o=vec4(aus(c)*A,A);}`];
+BERG.bau = {vs, kopf, hoch, wolk};
 // Zusammensetzen: Kantenglättung, Wolken, Blendlicht, Bildstimmung ----------------------
 BERG.P.fertig = [voll, `#version 300 es
 precision highp float;in vec2 vU;out vec4 o;uniform sampler2D uBild1,uWolk;uniform highp sampler2D uTiefe;uniform vec2 uPix,uWPix,uSonneB;uniform float uSonneS,uAuf,uZeit,uSeite,uBlitz;uniform vec3 uGlutF;

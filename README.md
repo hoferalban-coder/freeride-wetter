@@ -9,3 +9,11 @@ Vorhersagedaten: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). `lernwer
 Zeigt einen Tag im Zeitraffer mit der Vorhersage der App (`berg-licht.js`, `berg.js`, `tagesfilm.js`, Geländedaten in `berg/`). Besucherzahlen sind geschätzt. Die Lawine ist nur ein Beispiel und keine Vorhersage; die Gefahrenstufe kommt aus dem amtlichen Lagebericht.
 
 Quellen, für die App bearbeitet: Gelände [BEV](https://data.bev.gv.at/) ALS DTM/DSM (CC BY 4.0), Luftbild [basemap.at](https://basemap.at/) (CC BY 4.0), Pisten, Lifte, Häuser und Namen © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL), Fernsicht [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), Lagebericht [Lawinen.report](https://lawinen.report/) (CC BY 4.0).
+
+## Schnee und Lawinen
+
+`schnee.js` schätzt den Schnee getrennt für Piste und Gelände und zeichnet die Schichten aus dem Text des Lageberichts. `hang.js` und `leben.js` zeigen ein Schneebrett an einem Beispielhang in 3D. Die Maße (rund 50 m breit, 150 bis 200 m lang, ab etwa 30 Grad) kommen vom [SLF](https://www.slf.ch/en/avalanches/avalanche-science-and-prevention/avalanche-types/), der Ablauf nach [avalanche.org](https://avalanche.org/avalanche-encyclopedia/avalanche/slab-avalanche/). Die rot markierten Hänge sind eine eigene Berechnung aus Steilheit, Lage zur Piste und Gefahrenstufe. Sie ersetzen keine amtliche Karte.
+
+## Abendtermine und Skigebiete
+
+Die Szenen in `abend.js` sind nachgestellt. Termine, Zeiten und Links in `abend.js` und `gebiet.js` stammen von den Seiten der Veranstalter und Bergbahnen, Stand 25.12.2026.

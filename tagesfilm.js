@@ -65,7 +65,7 @@ class Film {
     d.innerHTML = `<div class="fbild"><canvas class="f3d"></canvas><div class="fsch" aria-hidden="true"></div></div>
       <div class="fkopf"><div class="fgeb" role="group" aria-label="Skigebiet"></div><button class="frund" data-f="ton" aria-pressed="false" aria-label="Ton"></button><button class="frund" data-f="zu" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="finfo"><b class="fuhr"></b><span class="fwet"></span><span class="fleu"></span></div><button class="flaw" data-f="law" hidden></button><button class="frot" data-f="rot" aria-pressed="false" hidden>Heikle Hänge</button>
-      <p class="fsatz" role="status"></p>
+      <p class="fsatz" role="status"></p><div class="flawi" hidden><b role="status"></b><small></small><div><button data-f="hin"></button><button data-f="grund">Warum?</button></div></div>
       <div class="ffuss"><div class="fart" role="group" aria-label="Ansicht"><button data-a="flug">Rundflug</button><button data-a="cam">Webcam</button><button data-a="mit">Mitfahren</button></div>
       <div class="fzeit"><button class="fplay" data-f="play" aria-label="Abspielen"></button><div class="fband"><canvas></canvas><input type="range" min="${T0}" max="${T1}" step="0.05" aria-label="Uhrzeit"></div></div><div class="ftage leiste" role="group" aria-label="Tag"></div></div>
       <div class="fblatt" hidden></div><div class="flade"><b>Skitag in 3D</b><span>Lade das Gelände …</span><i><u></u></i></div>`;
@@ -81,42 +81,48 @@ class Film {
   fehler(t) { const l = this.q(".flade"); l.hidden = false; l.classList.remove("weg"); l.classList.add("aus"); l.querySelector("span").textContent = t; this.bereit = false; }
   startzeit() { return Math.max(T0, this.tag.auf - .75); }
   async neuerTag() {
-    const t = this.tag = new Tag(this.c, this.g, this.n), nr = this.tagNr = (this.tagNr ?? 0) + 1; this.law = null; this.lawFertig = false; this.q(".frot").hidden = true; this.b.rot = 0; this.b.law = null; this.b.fest = null; this.b.knall = undefined; this.lawSzene = null; this.band(); this.leiste(); this.pille(undefined);
+    const t = this.tag = new Tag(this.c, this.g, this.n), nr = this.tagNr = (this.tagNr ?? 0) + 1; this.law = null; this.lawFertig = false; this.q(".frot").hidden = true; this.b.rot = 0; this.b.law = null; this.b.fest = null; this.b.knall = undefined; this.lawEnde(true); this.band(); this.leiste(); this.pille(undefined);
     const b = await Lage.hole(t.datum); if (nr !== this.tagNr) return; this.lage = b; this.law = b.bulletins ? Lage.fuer(b, this.g) : null; this.pille(b); this.band(); this.haenge();
     if (this.law) for (const e of t.ereignisse) if (e[1].includes("ersten Spur")) e[1] = this.law.stufe >= 3 ? `Lawinenstufe ${this.law.stufe}: Heute ist es abseits der Pisten gefährlich.` : `Noch wenig los, Lawinenstufe ${this.law.stufe}. Die beste Zeit für die erste Spur.`;
   }
-  // Steile Hänge rot, die zu Richtung und Höhe der Probleme im Lagebericht passen
+  // Heikle Hänge rot: vorab berechnete Hänge nahe am Skigebiet, je höher die Stufe, desto mehr. Bis Stufe 2 nur die, die Einheimische immer meiden
   haenge() {
-    const p = (this.law?.probleme ?? []).filter(x => x.seiten.length).slice(0, 4), h = new Float32Array(16); p.forEach((x, i) => h.set([x.ab, x.bis, x.seiten.reduce((a, s) => a | 1 << SEK.indexOf(s), 0), 0], i * 4)); this.b.heikel = h; const k = this.q(".frot"), an = this.rot && p.length > 0; k.hidden = !p.length; k.setAttribute("aria-pressed", an); this.b.rot = an ? 1 : 0; this.b.warnschild(an ? this.c.haenge[this.g] ?? [] : []);
-    const alt = this.q(".frotinfo"); alt?.remove(); if (an) { const e = document.createElement("p"); e.className = "frotinfo"; e.textContent = "Rot: steil und laut Lagebericht heikel. Nicht rot heißt nicht sicher!"; this.d.append(e); }
+    const st = this.law?.stufe ?? 0, bek = this.c.haenge[this.g] ?? [], p = (this.law?.probleme ?? []).filter(x => x.seiten.length).slice(0, 4), h = new Float32Array(16); p.forEach((x, i) => h.set([x.ab, x.bis, x.seiten.reduce((a, s) => a | 1 << SEK.indexOf(s), 0), 0], i * 4)); this.b.heikel = h; const k = this.q(".frot"), an = this.rot && st > 0; this.b.rotAb = st >= 5 ? .22 : st === 4 ? .42 : st === 3 ? .6 : .86; k.hidden = !st; k.setAttribute("aria-pressed", an); this.b.rot = an ? 1 : 0; this.b.warnschild(an ? bek : []);
+    const alt = this.q(".frotinfo"); alt?.remove(); if (an) { const e = document.createElement("p"); e.className = "frotinfo"; e.textContent = (st >= 3 ? `Rot: steile Hänge nahe am Skigebiet, die bei Stufe ${st} besonders heikel sind.` : bek.length ? `Stufe ${st}: Rot ist nur, wo Einheimische nie hineinfahren.` : `Stufe ${st}: Hier ist nichts eigens markiert.`) + (this.g === "serles" && st >= 3 ? " An der Serles liegt neben den Pisten fast nur Wald." : "") + " Eigene Berechnung. Nicht rot heißt nicht sicher!"; this.d.append(e); }
   }
   pille(b) { const p = this.q(".flaw"), l = this.law; p.hidden = b === undefined; if (l) p.innerHTML = `<i style="background:${FARBE[l.stufe]}">${l.stufe}</i><span>Lawinengefahr <b>${l.wort}</b><small>laut Lagebericht</small></span>`; else p.innerHTML = `<i>?</i><span>Lawinengefahr<small>${b?.netz ? "konnte nicht geladen werden" : "noch kein Lagebericht"}</small></span>`; }
   // Hang für das Lawinenbeispiel: passend zu Hangrichtung und Höhe im Lagebericht, mit gutem Licht
   hang() {
     const p = (this.law?.probleme ?? []).filter(x => x.seiten.length), s = gestirne(this.tag.ms0 + this.tag.lawT * H1, 47.1, 11.25).sonne;
-    const note = l => { const a = l.e * Math.PI / 4, n = [Math.sin(a) * .62, .78, -Math.cos(a) * .62], li = n[0] * s[0] + n[1] * s[1] + n[2] * s[2]; return l.wert * (li > .75 ? .35 : li > .5 ? .7 : 1) * (Math.hypot(...l.p[0]) > 3300 ? .6 : 1); };
+    const note = l => { const a = l.e * Math.PI / 4, n = [Math.sin(a) * .62, .78, -Math.cos(a) * .62], li = n[0] * s[0] + n[1] * s[1] + n[2] * s[2]; return l.wert * (li > .75 ? .35 : li > .5 ? .7 : 1) * (Math.hypot(...l.p[0]) > 3300 ? .6 : 1) * (.15 + l.a.filter(q => this.b.heikelWert(...q) >= .4).length / l.a.length); };
     const alle = this.b.d.info.law.filter(l => l.fall < 950 && l.fall > 230), gut = alle.filter(l => !p.length || p.some(x => x.seiten.includes(SEK[l.e]) && l.ho >= x.ab && l.ho <= x.bis)); return (gut.length ? gut : alle).sort((x, y) => note(y) - note(x))[0];
   }
   lawineStart(hand) {
-    const l = this.hang(); if (!l) return; this.lawFertig = true; if (hand) { if (this.tag.sonne(this.t) < .06) this.springe(11); this.pause(); }
-    this.b.simuliere(l); this.b.art === "mit" && this.b.waehle("flug"); this.b.aufLawine(true); this.lawSzene = {t: 0, hand, weiter: this.laeuft}; this.arten(); this.text(this.law?.stufe >= 3 && !hand ? `Bei Stufe ${this.law.stufe} können solche Lawinen auch von selbst abgehen.` : "So sieht eine Staublawine auf diesem Hang aus.", "Nur ein Beispiel. Wo und wann wirklich eine abgeht, weiß vorher niemand.");
+    const l = this.hang(); if (!l) return; if (this.lawSzene) this.lawEnde(true); this.lawFertig = true; if (hand && this.tag.sonne(this.t) < .06) this.springe(11);
+    this.b.simuliere(l); this.lawSzene = {t: 0, hin: false}; this.text(""); this.lawChip(); if (hand) this.hinschauen();
   }
+  // Kleiner Hinweis statt Zwang: Die Kamera bleibt frei, wer will, schaut hin
+  lawChip() {
+    const s = this.lawSzene, c = this.q(".flawi"); c.hidden = !s; this.q(".frotinfo")?.classList.toggle("leise", !!s); if (!s) return; const vorbei = this.b.law?.t >= 1.05, k = c.querySelector('[data-f="hin"]');
+    c.querySelector("b").textContent = vorbei ? "Lawine abgegangen" : "Da geht eine Lawine ab"; c.querySelector("small").textContent = "Nur ein Beispiel. Wo wirklich eine abgeht, weiß niemand vorher."; k.textContent = s.hin ? "Zurück" : "Hinschauen";
+  }
+  hinschauen() { const s = this.lawSzene, b = this.b; if (!s) return; if (s.hin) { s.hin = false; b.kam = s.kam; if (s.art !== "flug") b.waehle(s.art); else b.umschalten(); } else { s.hin = true; s.kam = {...b.kam, ziel: [...b.kam.ziel]}; s.art = b.art; const l = b.lawineBlick(), d = l.auge.map((x, i) => x - l.ziel[i]), w = Math.hypot(...d); b.umschalten(); b.art = "flug"; b.kam = {ziel: l.ziel, yaw: Math.atan2(d[0], d[2]), pitch: klemm(Math.asin(d[1] / w), .06, 1.2), dist: w}; if (b.law.t > .6) b.law.t = 0; } this.arten(); this.lawChip(); }
   text(a, b = "") { const p = this.q(".fsatz"), s = a + b; if (this.letzter === s) return; this.letzter = s; p.classList.remove("da"); void p.offsetWidth; p.textContent = a; if (b) { const k = document.createElement("small"); k.textContent = b; p.append(k); } if (a) p.classList.add("da"); }
   los() { if (!this.bereit) return; if (this.t >= T1 - .05) { this.springe(this.startzeit()); this.lawFertig = false; } this.laeuft = true; this.knopf(); }
   pause() { this.laeuft = false; this.knopf(); }
   knopf() { const p = this.q(".fplay"); p.setAttribute("aria-label", this.laeuft ? "Anhalten" : "Abspielen"); p.innerHTML = `<svg viewBox="0 0 24 24">${this.laeuft ? '<path d="M7 5h3.600v14H7zM13.400 5H17v14h-3.600z"/>' : '<path d="M8 5l11 7-11 7z"/>'}</svg>`; }
-  springe(t) { if (this.lawSzene) this.lawEnde(); const alt = this.t; this.t = klemm(t, T0, T1); if (this.b?.law && this.t < this.tag.lawT - .02 && alt > this.t) { this.b.law = null; this.lawFertig = false; } this.gesprengt = this.t > this.sprengT(); }
+  springe(t) { const alt = this.t; this.t = klemm(t, T0, T1); if (this.b?.law && this.t < this.tag.lawT - .02 && alt > this.t) { this.lawEnde(true); this.b.law = null; this.lawFertig = false; } this.gesprengt = this.t > this.sprengT(); }
   sprengT() { return this.tag.o.auf - .75; }
-  lawEnde() { this.lawSzene = null; this.b.aufLawine(false); this.letzter = null; this.text(""); }
+  lawEnde(gleich) { if (gleich && this.lawSzene?.hin) this.hinschauen(); this.lawSzene = null; this.lawChip(); this.letzter = null; }
   takt(jetzt) {
     if (!this.d.isConnected) return; this.lauf = requestAnimationFrame(this.takt); if (!this.bereit || document.hidden) return;
     const dt = this.davor ? Math.min(.25, (jetzt - this.davor) / 1000) : .016; this.davor = jetzt; const s = this.lawSzene;
     try {
-      if (s) { s.t += dt; if (s.t > 1.6 && this.b.law.t < 0) this.b.law.t = 0; if (this.b.law.t >= 1.28) this.lawEnde(); }
-      else if (this.laeuft) { const a = this.t; this.t += dt * .215; if (this.t >= T1) { this.t = T1; this.pause(); }
+      if (s) { s.t += dt; if (s.t > (s.hin ? 1.8 : .5) && this.b.law.t < 0) this.b.law.t = 0; if (this.b.law.t >= 1.05 && !s.vorbei) { s.vorbei = true; this.lawChip(); } if (s.vorbei && !s.hin && s.t > 24) this.lawEnde(); }
+      if (this.laeuft) { const a = this.t; this.t += dt * (s?.hin ? .03 : .215); if (this.t >= T1) { this.t = T1; this.pause(); }
         if (!this.gesprengt && this.t > this.sprengT()) { this.gesprengt = true; if (this.g === "schlick" && this.law?.stufe >= 3 && this.tag.neu(this.t) > 5) { this.b.knall = 0; this.klang?.knall(); this.sprengText = this.t + .55; } }
         if (this.law?.stufe >= 3 && !this.lawFertig && a <= this.tag.lawT && this.t > this.tag.lawT) this.lawineStart(false); }
-      const w = this.tag.wetter(this.t, s ? 2 : this.laeuft ? 42 : 5); this.b.ichDa = w.ich; this.b.bild(this.ruhig && !this.laeuft && !s ? .0001 + (this.b.nr < 5 ? .016 : 0) : dt, w); this.klang?.setze(dt, w, s && this.b.law.t > 0 ? 1.5 * Math.sin(Math.PI * klemm(this.b.law.t, 0, 1)) + .1 : 0);
+      const w = this.tag.wetter(this.t, s?.hin ? 4 : this.laeuft ? 42 : 5); this.b.ichDa = w.ich; this.b.bild(this.ruhig && !this.laeuft && !s ? .0001 + (this.b.nr < 5 ? .016 : 0) : dt, w); this.klang?.setze(dt, w, s && this.b.law.t > 0 ? 1.5 * Math.sin(Math.PI * klemm(this.b.law.t, 0, 1)) + .1 : 0);
       if (this.b.nr % 4 === 0) this.anzeige(w);
     } catch (x) { console.warn(x); cancelAnimationFrame(this.lauf); this.lauf = 0; this.fehler("Die 3D-Ansicht ist abgestürzt. Bitte schließen und neu öffnen."); }
   }
@@ -141,16 +147,18 @@ class Film {
   blatt() {
     const l = this.law, b = this.q(".fblatt"), t = this.tag, tag = new Date(t.datum + "T12:00Z").toLocaleDateString("de-AT", {timeZone: "UTC", weekday: "long", day: "numeric", month: "long"}), e = (k, s) => { const x = document.createElement(k); x.textContent = s; return x; }; this.pause(); b.replaceChildren(e("h2", l ? `Lawinengefahr: Stufe ${l.stufe}, ${l.wort}` : "Lawinengefahr"));
     if (l) { b.append(e("p", `${tag}${l.wo ? ", " + l.wo : ""}.${l.kurz ? " " + l.kurz : ""}`)); if (l.probleme.length) b.append(e("p", "Problem: " + l.probleme.map(p => p.name).join(", ") + ".")); } else b.append(e("p", this.lage?.netz ? "Der Lagebericht konnte nicht geladen werden." : `Für ${tag} gibt es noch keinen Lagebericht. Er erscheint meistens am Vortag um 17 Uhr.`));
-    b.append(e("p", `Das 3D-Bild ist keine Lawinenvorhersage. ${l?.stufe >= 3 ? (t.lawGrund === "schnee" ? "Die Beispiel-Lawine kommt in der Stunde mit dem meisten Schnee und Wind" : "Die Beispiel-Lawine kommt zu einer gewählten Uhrzeit") + ", auf einem Hang, der laut Lagebericht gefährdet sein kann. " : ""}Auch wenn hier nichts abgeht, heißt das nicht, dass es sicher ist.`)); const a = e("a", "Ganzen Lagebericht lesen"); a.href = "https://lawinen.report/bulletin/" + (l ? t.datum : "latest"); a.target = "_blank"; a.rel = "noopener"; const z = document.createElement("div"), k1 = e("button", "Beispiel ansehen"), k2 = e("button", "Schließen"); k1.dataset.f = "beispiel"; k2.dataset.f = "blattzu"; z.append(k1, k2); b.append(a, z); b.hidden = false; k2.focus();
+    if (l?.stufe >= 2 && this.c.gruende) { const g = this.c.gruende(this.g, this.n, l); if (g) { b.append(e("h3", `Warum bei Stufe ${l.stufe} etwas abgehen kann`)); const ol = document.createElement("ol"); for (const [a, t] of g) { const li = document.createElement("li"), f = document.createElement("b"); f.textContent = a + " "; li.append(f, t); ol.append(li); } b.append(ol); } }
+    b.append(e("p", `Das 3D-Bild ist keine Lawinenvorhersage. ${l?.stufe >= 3 ? (t.lawGrund === "schnee" ? "Die Beispiel-Lawine kommt in der Stunde mit dem meisten Schnee und Wind" : "Die Beispiel-Lawine kommt zu einer gewählten Uhrzeit") + ", auf einem Hang, der laut Lagebericht gefährdet sein kann. " : ""}Auch wenn hier nichts abgeht, heißt das nicht, dass es sicher ist.`)); const a = e("a", "Ganzen Lagebericht lesen"); a.href = "https://lawinen.report/bulletin/" + (l ? t.datum : "latest"); a.target = "_blank"; a.rel = "noopener"; const z = document.createElement("div"), k1 = e("button", this.lawSzene ? "Lawine ansehen" : "Beispiel ansehen"), k2 = e("button", "Schließen"); k1.dataset.f = "beispiel"; k2.dataset.f = "blattzu"; z.append(k1, k2); b.append(a, z); b.hidden = false; k2.focus();
   }
   klick(e) {
     const b = e.target.closest("button"); if (!b) return; const f = b.dataset.f;
     if (f === "zu") return this.d.close(); if (f === "play") return this.laeuft ? this.pause() : this.los(); if (f === "blattzu") { this.q(".fblatt").hidden = true; return; } if (f === "law") return this.q(".fblatt").hidden ? this.blatt() : (this.q(".fblatt").hidden = true);
     if (f === "rot") { this.rot = !this.rot; return this.haenge(); }
-    if (f === "beispiel") { this.q(".fblatt").hidden = true; if (this.bereit) this.lawineStart(true); return; }
+    if (f === "beispiel") { this.q(".fblatt").hidden = true; if (this.bereit) { if (this.lawSzene) { if (!this.lawSzene.hin) this.hinschauen(); } else this.lawineStart(true); if (!this.ruhig) this.los(); } return; }
+    if (f === "hin") return this.bereit && this.hinschauen(); if (f === "grund") return this.blatt();
     if (f === "ton") { if (this.klang) { this.klang.aus(); this.klang = null; } else try { this.klang = new Klang(); this.klang.a.resume(); } catch {} return this.tonKnopf(); }
-    if (!this.bereit) return; if (b.dataset.a) { if (this.lawSzene) this.lawEnde(); this.b.weit = 1; this.b.waehle(b.dataset.a); if (b.dataset.a === "mit" && !this.tag.wetter(this.t, 1).ich) this.springe(this.tag.o.auf + 1); this.arten(); }
-    if (b.dataset.g && b.dataset.g !== this.g) { this.q(".fblatt").hidden = true; this.g = b.dataset.g; this.pause(); this.lawSzene = null; this.b.art = "flug"; this.leiste(); this.lade(); }
+    if (!this.bereit) return; if (b.dataset.a) { if (this.lawSzene?.hin) this.hinschauen(); this.b.weit = 1; this.b.waehle(b.dataset.a); if (b.dataset.a === "mit" && !this.tag.wetter(this.t, 1).ich) this.springe(this.tag.o.auf + 1); this.arten(); }
+    if (b.dataset.g && b.dataset.g !== this.g) { this.q(".fblatt").hidden = true; this.g = b.dataset.g; this.pause(); this.lawEnde(true); this.b.art = "flug"; this.leiste(); this.lade(); }
     if (b.dataset.n && +b.dataset.n !== this.n) { this.q(".fblatt").hidden = true; this.n = +b.dataset.n; this.neuerTag(); this.springe(this.startzeit()); if (!this.ruhig) this.los(); }
   }
   finger() {
