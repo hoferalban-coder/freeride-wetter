@@ -1,7 +1,7 @@
 // Wetterkarte: Wolken und Niederschlag aus einem Modellgitter, mit Zeitregler. Wolkenformen sind gezeichnet, ihre Menge kommt aus dem Modell.
 const KARTE = {lo: [10.45, 12.25], la: [47.57, 46.72], nx: 15, ny: 11, std: 61, b: 216, h: 150};
 const KORTE = [["Innsbruck", 47.268, 11.393], ["Landeck", 47.14, 10.567], ["Garmisch", 47.492, 11.096], ["Brenner", 47.003, 11.506], ["Mayrhofen", 47.167, 11.865], ["Sterzing", 46.897, 11.43]];
-const KGEBIET = {schlick: [47.138, 11.296], elfer: [47.083, 11.314], gletscher: [46.985, 11.115]};
+const KGEBIET = {schlick: [47.138, 11.296], elfer: [47.083, 11.314], gletscher: [46.985, 11.115], serles: [47.146, 11.392]};
 const kartePos = (la, lo) => [(lo - KARTE.lo[0]) / (KARTE.lo[1] - KARTE.lo[0]), (la - KARTE.la[0]) / (KARTE.la[1] - KARTE.la[0])];
 function karteAdresse() {
   const {lo, la, nx, ny} = KARTE, a = [], b = [];

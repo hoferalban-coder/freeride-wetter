@@ -1,11 +1,9 @@
 // Skitag in 3D, Teil 3: ein Tag im Zeitraffer, gesteuert von der Vorhersage der App.
 {
 const {Berg, ladeGebiet, gestirne, stufe} = BERG, klemm = (x, a, b) => Math.min(b, Math.max(a, x)), T0 = 5.5, T1 = 20, H1 = 36e5;
-// max: Gäste an einem Spitzentag (Schätzung). Gletscher: rund 1 Mio. Gäste im Jahr laut Betreiber. Schlick: Zubringer schaffen etwa 2000 Personen je Stunde. Elfer: drei Lifte.
-const BETRIEB = {schlick: {auf: 8.5, zu: 16, max: 2800, region: "AT-07-14-04"}, elfer: {auf: 9, zu: 16, max: 450, region: "AT-07-14-05"}, gletscher: {auf: 8, zu: 16, max: 7500, region: "AT-07-22"}};
-const STUFE = {low: [1, "gering"], moderate: [2, "mäßig"], considerable: [3, "erheblich"], high: [4, "groß"], very_high: [5, "sehr groß"]};
-const FARBE = ["", "#ccff66", "#ffff00", "#ff9900", "#ff0000", "#a00000"], SEK = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-const PROBLEM = {new_snow: "Neuschnee", wind_slab: "Triebschnee", persistent_weak_layers: "schwacher Altschnee", wet_snow: "Nassschnee", gliding_snow: "Gleitschnee"};
+// max: Gäste an einem Spitzentag (Schätzung). Gletscher: rund 1 Mio. Gäste im Jahr laut Betreiber. Schlick: Zubringer schaffen etwa 2000 Personen je Stunde. Elfer: drei Lifte. Serles: Gondel mit 900 Personen je Stunde, viele Familien und Rodler.
+const BETRIEB = {schlick: {auf: 8.5, zu: 16, max: 2800}, elfer: {auf: 9, zu: 16, max: 450}, gletscher: {auf: 8, zu: 16, max: 7500}, serles: {auf: 9, zu: 16, max: 900}};
+const FARBE = Lage.FARBE, SEK = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 // Wie viel ist an diesem Kalendertag üblicherweise los? 1 = Spitzentag
 function andrang(datum) {
@@ -13,19 +11,6 @@ function andrang(datum) {
   if (md >= "12-27" || md <= "01-06") return 1; const ferien = [["2027-02-01", "2027-02-06", .85], ["2027-02-08", "2027-02-13", .95], ["2027-02-15", "2027-02-20", 1], ["2027-03-20", "2027-03-29", .75]].find(f => datum >= f[0] && datum <= f[1]);
   return ferien ? ferien[2] : wt === 0 ? .7 : wt === 6 ? .65 : .32;
 }
-const lawTage = {};
-async function lagebericht(datum) {
-  if (lawTage[datum]) return lawTage[datum];
-  try { const r = await fetch(`https://avalanche.report/bulletins/${datum}/${datum}_AT-07_de_CAAMLv6.json`, {signal: AbortSignal.timeout(12000)}); if (r.status === 404) return {fehlt: true}; if (!r.ok) throw 0; return lawTage[datum] = await r.json(); } catch { return {netz: true}; }
-}
-function lawineFuer(b, region) {
-  const q = b.bulletins?.find(x => x.regions.some(r => r.regionID === region)); if (!q) return null;
-  const stufen = q.dangerRatings.map(r => STUFE[r.mainValue]).filter(Boolean), s = stufen.reduce((a, x) => x[0] > a[0] ? x : a, [0, ""]);
-  const wo = r => r.elevation?.lowerBound ? "oberhalb von " + (r.elevation.lowerBound === "treeline" ? "der Waldgrenze" : r.elevation.lowerBound + " m") : r.elevation?.upperBound ? "unterhalb von " + (r.elevation.upperBound === "treeline" ? "der Waldgrenze" : r.elevation.upperBound + " m") : "";
-  const oben = q.dangerRatings.find(r => STUFE[r.mainValue]?.[0] === s[0]);
-  return {stufe: s[0], wort: s[1], wo: oben ? wo(oben) : "", kurz: (q.highlights ?? q.avalancheActivity?.highlights ?? "").replace(/<[^>]*>/g, " "), probleme: q.avalancheProblems.map(p => ({art: p.problemType, name: PROBLEM[p.problemType] ?? p.problemType, seiten: p.aspects ?? [], ab: +p.elevation?.lowerBound || (p.elevation?.lowerBound ? 1900 : 0), bis: +p.elevation?.upperBound || 9999}))};
-}
-
 // Alles, was sich über einen Tag aus der Vorhersage ergibt
 class Tag {
   constructor(c, g, n) {
@@ -46,7 +31,7 @@ class Tag {
   sonne(t) { return gestirne(this.ms0 + t * H1, 47.1, 11.25).sonne[1]; }
   lift(t) { return t > this.o.auf - .4 && t < this.o.zu + .4 ? (this.w("boeen", t) > 23 ? 0 : 1) : 0; }
   texte() {
-    const o = this.o, e = [], hier = {schlick: "Sennjoch", elfer: "Elfer", gletscher: "Gletscher"}[this.g], rein = (t, s) => e.push([t, s]), cm = Array.from({length: 24}, (_, i) => this.cm(i)), rund = x => x >= 1000 ? Math.round(x / 100) * 100 : x >= 200 ? Math.round(x / 50) * 50 : Math.round(x / 10) * 10; this.rund = rund;
+    const o = this.o, e = [], hier = {schlick: "Sennjoch", elfer: "Elfer", gletscher: "Gletscher", serles: "Koppeneck"}[this.g], rein = (t, s) => e.push([t, s]), cm = Array.from({length: 24}, (_, i) => this.cm(i)), rund = x => x >= 1000 ? Math.round(x / 100) * 100 : x >= 200 ? Math.round(x / 50) * 50 : Math.round(x / 10) * 10; this.rund = rund;
     let auf = 0, unter = 0; for (let t = 4; t < 22; t += .05) { if (this.sonne(t) < 0 && this.sonne(t + .05) >= 0) auf = t; if (this.sonne(t) >= 0 && this.sonne(t + .05) < 0) unter = t; } this.auf = auf; this.unter = unter; const klar = t => this.w("wolken", t) < 60;
     rein(5.5, "Alle schlafen noch, nur die Pistenraupen fahren."); if (auf) rein(auf - .1, klar(auf) ? "Die ersten Gipfel leuchten." : "Es wird hell, aber die Sonne bleibt versteckt.");
     rein(o.auf - .1, `Die Lifte sperren auf.${this.pulver ? ` ${Math.round(this.neu(o.auf))} cm frisch!` : ""}`); if (this.pulver && this.w("boeen", o.auf) < 20) rein(o.auf + .6, "Jetzt ist noch wenig los. Vor der ersten Spur den Lagebericht lesen!"); if (o.auf + 1.5 < this.spitze - .4) rein(o.auf + 1.5, "Jetzt füllt es sich.");
@@ -79,12 +64,12 @@ class Film {
     this.c = c; this.ruhig = c.ruhig; const d = this.d = document.createElement("dialog"); d.id = "film"; d.setAttribute("aria-label", "Skitag in 3D");
     d.innerHTML = `<div class="fbild"><canvas class="f3d"></canvas><div class="fsch" aria-hidden="true"></div></div>
       <div class="fkopf"><div class="fgeb" role="group" aria-label="Skigebiet"></div><button class="frund" data-f="ton" aria-pressed="false" aria-label="Ton"></button><button class="frund" data-f="zu" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="finfo"><b class="fuhr"></b><span class="fwet"></span><span class="fleu"></span></div><button class="flaw" data-f="law" hidden></button>
+      <div class="finfo"><b class="fuhr"></b><span class="fwet"></span><span class="fleu"></span></div><button class="flaw" data-f="law" hidden></button><button class="frot" data-f="rot" aria-pressed="false" hidden>Heikle Hänge</button>
       <p class="fsatz" role="status"></p>
       <div class="ffuss"><div class="fart" role="group" aria-label="Ansicht"><button data-a="flug">Rundflug</button><button data-a="cam">Webcam</button><button data-a="mit">Mitfahren</button></div>
       <div class="fzeit"><button class="fplay" data-f="play" aria-label="Abspielen"></button><div class="fband"><canvas></canvas><input type="range" min="${T0}" max="${T1}" step="0.05" aria-label="Uhrzeit"></div></div><div class="ftage leiste" role="group" aria-label="Tag"></div></div>
       <div class="fblatt" hidden></div><div class="flade"><b>Skitag in 3D</b><span>Lade das Gelände …</span><i><u></u></i></div>`;
-    document.body.append(d); this.q = s => d.querySelector(s); this.g = c.gebiet; this.n = c.tag; this.t = 7; this.laeuft = false; this.klick = this.klick.bind(this); d.addEventListener("click", this.klick); d.addEventListener("close", () => this.ende()); d.showModal(); document.documentElement.style.overflow = "hidden";
+    document.body.append(d); this.q = s => d.querySelector(s); this.g = c.gebiet; this.n = c.tag; this.rot = !!c.rot; this.t = 7; this.laeuft = false; this.klick = this.klick.bind(this); d.addEventListener("click", this.klick); d.addEventListener("close", () => this.ende()); d.showModal(); document.documentElement.style.overflow = "hidden";
     const r = this.q("input"); r.addEventListener("input", () => { this.pause(); this.springe(+r.value); }); this.finger(); this.sicht = () => { if (document.hidden) { this.klang?.a.suspend(); } else { this.davor = 0; this.klang?.a.resume(); } }; document.addEventListener("visibilitychange", this.sicht); this.leiste(); this.lade();
   }
   async lade() {
@@ -96,9 +81,14 @@ class Film {
   fehler(t) { const l = this.q(".flade"); l.hidden = false; l.classList.remove("weg"); l.classList.add("aus"); l.querySelector("span").textContent = t; this.bereit = false; }
   startzeit() { return Math.max(T0, this.tag.auf - .75); }
   async neuerTag() {
-    const t = this.tag = new Tag(this.c, this.g, this.n), nr = this.tagNr = (this.tagNr ?? 0) + 1; this.law = null; this.lawFertig = false; this.b.law = null; this.b.fest = null; this.b.knall = undefined; this.lawSzene = null; this.band(); this.leiste(); this.pille(undefined);
-    const b = await lagebericht(t.datum); if (nr !== this.tagNr) return; this.lage = b; this.law = b.bulletins ? lawineFuer(b, BETRIEB[this.g].region) : null; this.pille(b); this.band();
+    const t = this.tag = new Tag(this.c, this.g, this.n), nr = this.tagNr = (this.tagNr ?? 0) + 1; this.law = null; this.lawFertig = false; this.q(".frot").hidden = true; this.b.rot = 0; this.b.law = null; this.b.fest = null; this.b.knall = undefined; this.lawSzene = null; this.band(); this.leiste(); this.pille(undefined);
+    const b = await Lage.hole(t.datum); if (nr !== this.tagNr) return; this.lage = b; this.law = b.bulletins ? Lage.fuer(b, this.g) : null; this.pille(b); this.band(); this.haenge();
     if (this.law) for (const e of t.ereignisse) if (e[1].includes("ersten Spur")) e[1] = this.law.stufe >= 3 ? `Lawinenstufe ${this.law.stufe}: Heute ist es abseits der Pisten gefährlich.` : `Noch wenig los, Lawinenstufe ${this.law.stufe}. Die beste Zeit für die erste Spur.`;
+  }
+  // Steile Hänge rot, die zu Richtung und Höhe der Probleme im Lagebericht passen
+  haenge() {
+    const p = (this.law?.probleme ?? []).filter(x => x.seiten.length).slice(0, 4), h = new Float32Array(16); p.forEach((x, i) => h.set([x.ab, x.bis, x.seiten.reduce((a, s) => a | 1 << SEK.indexOf(s), 0), 0], i * 4)); this.b.heikel = h; const k = this.q(".frot"), an = this.rot && p.length > 0; k.hidden = !p.length; k.setAttribute("aria-pressed", an); this.b.rot = an ? 1 : 0; this.b.warnschild(an ? this.c.haenge[this.g] ?? [] : []);
+    const alt = this.q(".frotinfo"); alt?.remove(); if (an) { const e = document.createElement("p"); e.className = "frotinfo"; e.textContent = "Rot: steil und laut Lagebericht heikel. Nicht rot heißt nicht sicher!"; this.d.append(e); }
   }
   pille(b) { const p = this.q(".flaw"), l = this.law; p.hidden = b === undefined; if (l) p.innerHTML = `<i style="background:${FARBE[l.stufe]}">${l.stufe}</i><span>Lawinengefahr <b>${l.wort}</b><small>laut Lagebericht</small></span>`; else p.innerHTML = `<i>?</i><span>Lawinengefahr<small>${b?.netz ? "konnte nicht geladen werden" : "noch kein Lagebericht"}</small></span>`; }
   // Hang für das Lawinenbeispiel: passend zu Hangrichtung und Höhe im Lagebericht, mit gutem Licht
@@ -156,6 +146,7 @@ class Film {
   klick(e) {
     const b = e.target.closest("button"); if (!b) return; const f = b.dataset.f;
     if (f === "zu") return this.d.close(); if (f === "play") return this.laeuft ? this.pause() : this.los(); if (f === "blattzu") { this.q(".fblatt").hidden = true; return; } if (f === "law") return this.q(".fblatt").hidden ? this.blatt() : (this.q(".fblatt").hidden = true);
+    if (f === "rot") { this.rot = !this.rot; return this.haenge(); }
     if (f === "beispiel") { this.q(".fblatt").hidden = true; if (this.bereit) this.lawineStart(true); return; }
     if (f === "ton") { if (this.klang) { this.klang.aus(); this.klang = null; } else try { this.klang = new Klang(); this.klang.a.resume(); } catch {} return this.tonKnopf(); }
     if (!this.bereit) return; if (b.dataset.a) { if (this.lawSzene) this.lawEnde(); this.b.weit = 1; this.b.waehle(b.dataset.a); if (b.dataset.a === "mit" && !this.tag.wetter(this.t, 1).ich) this.springe(this.tag.o.auf + 1); this.arten(); }
@@ -169,5 +160,5 @@ class Film {
   }
   ende() { cancelAnimationFrame(this.lauf); this.nr++; this.klang?.aus(); document.removeEventListener("visibilitychange", this.sicht); removeEventListener("resize", this.gross); if (this.b) { this.b.beiVerlust = null; this.b.gl.getExtension("WEBGL_lose_context")?.loseContext(); } this.d.remove(); document.documentElement.style.overflow = ""; offen = null; this.c.zu?.(this.g, this.n); }
 }
-BERG.film = c => offen ??= new Film(c); BERG.Tag = Tag; BERG.offen = () => offen; BERG.lawineFuer = lawineFuer;
+BERG.film = c => offen ??= new Film(c); BERG.Tag = Tag; BERG.offen = () => offen;
 }
