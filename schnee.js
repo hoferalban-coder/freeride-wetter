@@ -25,27 +25,57 @@ const Schnee = (() => {
     schwer: ["Schwerer Neuschnee", "#7a68c9", "Knapp unter null gefallen, dicht und schwer.", "Fahrbar, aber anstrengend. Breite Ski helfen."],
     nass: ["Nasser Schnee", "#c2478c", "Es war zu warm. Der Schnee hat Wasser aufgesogen.", "Er klebt und bremst. Abseits kaum Spaß."],
     wind: ["Vom Wind gepresst", "#b97a12", "Der Wind hat den Schnee verblasen und verdichtet.", "Oft bockig, und Triebschnee kann als Brett abgehen."],
+    teils: ["Teils verblasen", "#8c7a2f", "Im Windschatten kann es noch pulvrig sein. Auf Rücken, Kanten und offenen Hängen ist er gepresst.", "Wechselt alle paar Meter. Eher langsam angehen."],
     harsch: ["Deckel (Bruchharsch)", "#a14b2a", "Erst nass, dann gefroren. Oben ein Deckel, drunter weich.", "Der Deckel trägt kurz und bricht dann ein. Lieber auf die Piste."],
     alt: ["Alter Schnee", "#5c6b78", "In den letzten Tagen ist kaum etwas dazugekommen.", "Meist verspurt und holprig."],
     griffig: ["Griffig", "#1f8a5b", "Fest, aber nicht eisig und nicht aufgeweicht. Die Kante hält.", "Das beste Gefühl auf der Piste, vor allem in der Früh."], hart: ["Hart", "#3a6ea5", "Es war länger richtig kalt. Der Schnee ist fest und trocken.", "Schnell, aber mit scharfer Kante gut zu fahren."], eisig: ["Eisig", "#0f6fb0", "Aufgetaut und wieder gefroren. Die Piste glänzt.", "Die Kante rutscht leicht weg. Tempo raus und Abstand halten."], weich: ["Weich", "#2f7fd6", "Auf der Piste liegt frischer Schnee.", "Am Anfang herrlich, am Nachmittag gibt es Haufen."], sulzig: ["Sulzig (Slush)", "#c2478c", "Zu warm. Der Schnee ist nass wie Zuckerbrei.", "Er bremst und schiebt sich zu Haufen. Am Vormittag ist es besser."],
     regen: ["Regen auf Schnee", "#3a6ea5", "Hier regnet es in den Schnee hinein.", "Weiter oben ist es meist besser."]};
   const dichte = t => t <= 0 ? 67.92 + 51.25 * Math.exp(t / 2.59) : 119 + 90 * t;   // kg je m³ beim Fallen: Hedstrom und Pomeroy 1998, über null Grad geschätzt
 
+  // Was vor heute war (Stunden aus den Modellen, wo möglich mit Messwerten überschrieben) und ab welcher Höhe der Lagebericht Triebschnee nennt
+  const davor = {}, OBEN = {gletscher: ["NSGS1", 3160]};
+  function setze(gebiet, o) { davor[gebiet] = {...davor[gebiet], ...o}; }
+  // Alle Stunden bis jetzt mit Messung: Temperatur und Wind an der Hauptstation, am Gletscher auch oben am Schaufeljoch
+  function zeile(l, gebiet) {
+    const v = davor[gebiet]?.vor ?? [], a = v.filter(x => x.ms < l[0].ms), alle = [...a, ...l], st = {schlick: "FSEE1", elfer: "NELF1", gletscher: "NSGE2"}[gebiet], jetzt = Date.now();
+    if (st && typeof Verlauf !== "undefined") for (let i = 0; i < alle.length && alle[i].ms <= jetzt; i++) { const m = Verlauf.bei(st, alle[i].ms), o = OBEN[gebiet] && Verlauf.bei(OBEN[gebiet][0], alle[i].ms); if (m || o) alle[i] = {...alle[i], ...(m ? {temp: m[0], wind: m[1] ?? alle[i].wind, boeen: m[2] ?? alle[i].boeen, mess: 1} : {}), ...(o ? {oben: o} : {})}; }
+    return {alle, dazu: a.length};
+  }
   // Zustand um 11 Uhr (heute: jetzt, höchstens 15 Uhr) am Tag n auf der Höhe h. l: Stundenwerte des Gebiets, mess: Messung der Schneestation
+  // Der Reihe nach durch die letzten 72 Stunden: Was fällt, was der Wind damit macht, was Wärme und Regen damit machen
   function art(l, gebiet, n, h, mess, uhr = 11) {
-    const i1 = Math.min(l.length - 1, n * 24 + uhr), T = x => gebiet === "schlick" && x.ts != null ? x.temp + (x.ts - x.temp) * Math.max(0, Math.min(1.6, (HAUPT.schlick - h) / 585)) : x.temp + (HAUPT[gebiet] - h) * .006;
-    let cm = 0, mm = 0, regen = 0, warm = 0, kalt = 0, wind = 0, tmax = -99, tief = 99; const i0 = Math.max(0, i1 - 47), windMal = h > HAUPT[gebiet] - 350 ? 1 : .55;
-    for (let i = i0; i <= i1; i++) { const x = l[i], t = T(x); if (t > 1.6) regen += x.mm; else if (x.mm >= .1) { cm += x.mm * 100 / dichte(t); mm += x.mm; } if (t > 0) { warm++; kalt = 0; } else if (t < -1.5) { if (warm) kalt++; } if (cm > 2) { wind = Math.max(wind, (x.wind ?? 0) * windMal); tmax = Math.max(tmax, t); } tief = Math.min(tief, t); }
-    if (n === 0 && mess?.HSD24 > cm) cm = mess.HSD24; const d = mm > .5 ? mm / Math.max(cm, .1) * 100 : 0, t = T(l[i1]), nassW = regen >= 2 || warm >= 2; let a;
-    if (cm < 4) a = nassW && kalt >= 4 ? "harsch" : regen >= 2 ? "regen" : t > 1 && warm >= 4 ? "nass" : "alt";
-    else if (nassW) a = kalt >= 4 ? "harsch" : regen > mm ? "regen" : "nass"; else if (wind >= 10) a = "wind"; else if (d >= 105 || tmax > -.8) a = "schwer"; else a = "pulver";
-    return {a, h, t, cm, dichte: d, wind, tmax};
+    const {alle, dazu} = zeile(l, gebiet), i1 = Math.min(alle.length - 1, dazu + n * 24 + uhr), i0 = Math.max(0, i1 - 71), haupt = HAUPT[gebiet], frei = h > haupt - 350, schutz = frei ? 1 : .5;
+    const oben = x => x.oben && h > haupt ? Math.min(1, (h - haupt) / (OBEN[gebiet][1] - haupt)) : 0, T = x => { const t = gebiet === "schlick" && x.ts != null && !x.mess ? x.temp + (x.ts - x.temp) * Math.max(0, Math.min(1.6, (haupt - h) / 585)) : x.temp + (haupt - h) * .006, k = oben(x); return k ? t * (1 - k) + (x.oben[0] + (OBEN[gebiet][1] - h) * .006) * k : t; };
+    const W = (x, i, k) => { const f = oben(x), u = x[k] ?? 0; return (f && x.oben[i] != null ? u * (1 - f) + x.oben[i] * f : u) * schutz; };
+    let cm = 0, mm = 0, regen = 0, warm = 0, kalt = 0, trieb = 0, sturm = 0, boe = 0, wind = 0, tmax = -99, ruhig = 0, seitWarm = 0, roh = 0, grad = 0, drauf = 0;
+    // Gemessener Zuwachs der Schneehöhe zeigt, ob das Modell zu wenig Schnee hatte
+    const mst = {schlick: "FSEE2", elfer: "GGAL2", gletscher: "NSGE2", serles: "FSEE2"}[gebiet], mh = {FSEE2: 1645, GGAL2: 2180, NSGE2: 2620}[mst], r = typeof Verlauf === "undefined" ? [] : Verlauf.reihe(mst, alle[i0].ms, Math.min(alle[i1].ms, Date.now())).filter(q => q[4] != null); let tief = 1e9, zuw = 0; for (const q of r) { tief = Math.min(tief, q[4]); zuw = Math.max(zuw, q[4] - tief); }
+    let modell = 0; for (let i = i0; i <= i1; i++) if (alle[i].ms <= Date.now() && alle[i].mm >= .1 && T(alle[i]) <= 1.6) modell += alle[i].mm * 100 / dichte(T(alle[i])); const mal = h > mh - 250 && zuw > 4 && modell > .5 ? Math.max(1, Math.min(4, zuw / modell)) : 1, fest = h > mh - 250 && zuw > 4 && modell <= .5 ? zuw : 0; if (fest) cm = fest;
+    for (let i = i0; i <= i1; i++) {
+      const x = alle[i], t = T(x), w = W(x, 1, "wind"), b = Math.max(w, W(x, 2, "boeen")), neu = x.mm >= .1 && t <= 1.6 ? x.mm * 100 / dichte(t) * (x.ms <= Date.now() ? mal : 1) : 0;
+      if (t > 1.6) regen += x.mm; else if (neu) { cm += neu * (i < i1 - 47 ? .6 : 1); mm += x.mm; roh += x.mm * 100 / dichte(t); seitWarm += neu; if (seitWarm > 6 && t < -1) { warm = kalt = regen = grad = 0; } }
+      if (t > 0) { warm++; grad += t; kalt = 0; seitWarm = 0; } else if (t < -1.5 && warm) kalt++;
+      // Trockener Schnee wandert ab etwa 5 bis 6 m/s im Mittel oder Böen ab rund 40 km/h (Li und Pomeroy 1997: 4 bis 11 m/s)
+      if (cm > 2 && t < 1) { const d = Math.min(1, Math.max(0, (w - 5) / 3, (b - 10.5) / 4)); trieb += d; if (d > .4) { sturm++; ruhig = 0; } else ruhig += neu; if (ruhig >= 15 && trieb > 1.2) { drauf = 1; trieb = sturm = boe = wind = 0; } boe = Math.max(boe, b); wind = Math.max(wind, w); tmax = Math.max(tmax, t); }
+    }
+    if (r.length >= 8 && h > mh - 250 && n === 0) cm = Math.min(cm, Math.max(zuw * 1.35, cm * .4)); if (n === 0 && mess?.HSD24 > cm && h > mh - 250) cm = mess.HSD24; const d = mm > .5 ? mm / Math.max(roh, .1) * 100 : 0, t = T(alle[i1]), nassW = regen >= 2 || warm >= 2 && grad >= 3, blind = dazu + n * 24 < 24, lwd = davor[gebiet]?.trieb != null && n <= 1 && h >= davor[gebiet].trieb; let a;
+    const verweht = trieb >= 4 && ruhig < 6, halb = trieb >= 1.2 || lwd || blind && h > 1900;
+    if (cm < 4) a = nassW && kalt >= 4 ? "harsch" : regen >= 2 ? "regen" : t > 1 && warm >= 4 ? "nass" : verweht && cm > 2 ? "wind" : "alt";
+    else if (verweht && regen < 2 && grad < 8) a = "wind"; else if (nassW) a = kalt >= 4 ? "harsch" : regen > mm ? "regen" : "nass"; else if (d >= 105 || tmax > -.8) a = "schwer"; else a = halb ? "teils" : "pulver";
+    return {a, h, t, cm, dichte: d, wind, boe, sturm, trieb, drauf, tmax, warm, kalt, regen, lwd, ruhig, gemessen: alle.slice(i0, i1 + 1).filter(x => x.mess).length >= 24};
+  }
+  // Ein Satz, worauf die Einschätzung beruht
+  function beleg(x) {
+    const c = Math.round(x.cm), k = Math.round(x.boe * 3.6), q = x.gemessen ? "gemessen" : "gerechnet";
+    if (x.a === "wind") return `In den letzten drei Tagen ${c >= 4 ? `kamen rund ${c} cm dazu. Dabei und danach ` : ""}blies es etwa ${x.sturm} Stunden lang stark, mit Böen bis ${k} km/h (${q}).`;
+    if (x.a === "teils") return x.trieb >= 1.2 ? `Rund ${c} cm neu, aber dazwischen Böen bis ${k} km/h (${q}).` : x.lwd ? `Rund ${c} cm neu. Der Lagebericht nennt auf dieser Höhe aber Triebschnee.` : `Rund ${c} cm neu. Für den Wind der letzten Tage fehlen gerade Messwerte.`;
+    if (x.a === "pulver") return `Rund ${c} cm neu, höchstens ${Math.round(x.tmax)} Grad und wenig Wind (Böen bis ${k} km/h, ${q}).${x.drauf ? " Darunter ist die Schicht vom letzten Sturm." : ""}`; if (x.a === "harsch") return `${x.warm} Stunden über null Grad${x.regen >= 1 ? " und Regen" : ""}, danach ${x.kalt} Stunden Frost.`; if (x.a === "nass" && x.warm) return `In den letzten drei Tagen ${x.warm} Stunden über null Grad.`; return "";
   }
   const alle = (l, g, n, mess, uhr) => HOEHEN[g].map(h => art(l, g, n, h, mess, uhr)).reverse();
 
   // Pistenzustand um dieselbe Uhrzeit: frisch, gefroren, aufgeweicht
-  function piste(l, gebiet, n, h, mess, uhr = 11) {
-    const i1 = Math.min(l.length - 1, n * 24 + uhr), T = x => gebiet === "schlick" && x.ts != null ? x.temp + (x.ts - x.temp) * Math.max(0, Math.min(1.6, (HAUPT.schlick - h) / 585)) : x.temp + (HAUPT[gebiet] - h) * .006; let frisch = 0, warm = 0, kalt = 0, regen = 0, t24 = 0, z = 0;
+  function piste(l0, gebiet, n, h, mess, uhr = 11) {
+    const {alle: l, dazu} = zeile(l0, gebiet), i1 = Math.min(l.length - 1, dazu + n * 24 + uhr), T = x => gebiet === "schlick" && x.ts != null ? x.temp + (x.ts - x.temp) * Math.max(0, Math.min(1.6, (HAUPT.schlick - h) / 585)) : x.temp + (HAUPT[gebiet] - h) * .006; let frisch = 0, warm = 0, kalt = 0, regen = 0, t24 = 0, z = 0;
     for (let i = Math.max(0, i1 - 35); i <= i1; i++) { const x = l[i], t = T(x); if (i > i1 - 14 && x.mm >= .1 && t <= 1.6) frisch += x.mm * 100 / dichte(t); if (t > 1.6) regen += x.mm; if (t > .5) { warm++; kalt = 0; } else if (t < -1) kalt++; if (i > i1 - 24) { t24 += t; z++; } } const t = T(l[i1]); t24 /= z;
     return {a: (t > 1.5 && warm >= 3) || regen > 2 && t > 0 ? "sulzig" : frisch >= 6 ? "weich" : (warm >= 3 || regen > 1) && kalt >= 4 ? "eisig" : t24 < -8 ? "hart" : "griffig", h, t, cm: frisch};
   }
@@ -53,7 +83,7 @@ const Schnee = (() => {
   // Nahaufnahme: Ski in echten Proportionen fährt durch genau diesen Schnee. tief in Metern
   const BILD = {griffig: {tief: .008, tempo: 5.4, staub: .7, rillen: 1, hell: "#f8fbfe", dunkel: "#c9d8e8"}, hart: {tief: .003, tempo: 6, staub: .15, splitter: .25, rillen: .7, hell: "#eef4fa", dunkel: "#b6c9dc"}, eisig: {tief: 0, tempo: 6.6, splitter: 1.3, glanz: 1, zitter: 1, hell: "#d3e4f2", dunkel: "#86a9c8"}, weich: {tief: .07, tempo: 4.7, staub: 2.6, brocken: .25, huegel: .5, hell: "#ffffff", dunkel: "#d8e6f4"}, sulzig: {tief: .06, tempo: 3, brocken: 1.3, tropfen: 1.2, huegel: 1, hell: "#e9f0f6", dunkel: "#a7bed3"},
     pulver: {tief: .29, tempo: 5.2, staub: 6.5, funkel: 1, hell: "#ffffff", dunkel: "#dae8f7"}, schwer: {tief: .2, tempo: 3.7, staub: 1.2, brocken: 1, hell: "#f7fafe", dunkel: "#c9d8e8"}, nass: {tief: .2, tempo: 1.8, brocken: 1, tropfen: 1.3, kleb: 1, hell: "#e2ebf4", dunkel: "#9fb8d0"}, regen: {tief: .13, tempo: 2, brocken: .3, tropfen: 1.6, regen: 1, hell: "#dce6ef", dunkel: "#98b0c8"},
-    wind: {tief: .045, tempo: 4.4, platten: .45, staub: 1, ripp: 1, fahne: 1, hell: "#f4f8fc", dunkel: "#bccfe2"}, harsch: {tief: .17, tempo: 2.7, platten: 1.2, staub: .3, kruste: 1, hell: "#eaf2f9", dunkel: "#cddcec"}, alt: {tief: .03, tempo: 4.6, staub: .7, huegel: .8, hell: "#f3f7fb", dunkel: "#c5d4e4"}};
+    teils: {tief: .11, tempo: 4.7, platten: .15, staub: 2.6, ripp: .6, fahne: .5, hell: "#f9fbfe", dunkel: "#cbdbeb"}, wind: {tief: .045, tempo: 4.4, platten: .45, staub: 1, ripp: 1, fahne: 1, hell: "#f4f8fc", dunkel: "#bccfe2"}, harsch: {tief: .17, tempo: 2.7, platten: 1.2, staub: .3, kruste: 1, hell: "#eaf2f9", dunkel: "#cddcec"}, alt: {tief: .03, tempo: 4.6, staub: .7, huegel: .8, hell: "#f3f7fb", dunkel: "#c5d4e4"}};
   let laufQ = 0; const skiBild = new Image(); skiBild.src = "ski.webp"; let korn = null;
   function ski(c, name, ruhig) {
     cancelAnimationFrame(laufQ); const g = c.getContext("2d"), p = Math.min(2, devicePixelRatio || 1), b = c.clientWidth, h = c.clientHeight, o = BILD[name], fest = ["griffig", "hart", "eisig"].includes(name), piste = fest || name === "weich" || name === "sulzig", liegt = fest ? 14 : 9, hin = fest ? 50 : 34; if (!b) return; c.width = b * p; c.height = h * p; const m = Math.min(b * .86 / 1.84, 215), boden = h * .62, sx = b * .5, blau = !["nass", "regen", "wind"].includes(name); let teile = [], t = 0, davor = 0, weg = 0, einMal = 0;
@@ -206,5 +236,5 @@ const Schnee = (() => {
   function rose(seiten) { const S = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]; return `<svg class="rose" viewBox="-30 -30 60 60" role="img" aria-label="Hangseiten: ${seiten.join(", ")}">${S.map((s, i) => { const a = (i * 45 - 112.5) * Math.PI / 180, b = a + Math.PI / 4, q = (r, w) => `${(r * Math.cos(w)).toFixed(1)} ${(r * Math.sin(w)).toFixed(1)}`; return `<path class="${seiten.includes(s) ? "an" : ""}" d="M0 0L${q(20, a)}A20 20 0 0 1 ${q(20, b)}Z"/>`; }).join("")}<text y="-22">N</text><text y="28">S</text></svg>`; }
   // Hänge, von denen Einheimische wissen, dass dort oft Lawinen abgehen (von Alban, keine amtliche Liste)
   const HAENGE = {elfer: [["Hang unter der Elferhütte", "Dort darf man nicht hineinfahren, auch wenn der Schnee gut aussieht."]], schlick: [["Richtung Burgstall", "Die steilen Hänge am Hohen und Niederen Burgstall und die Querung hinüber."]]};
-  return {HAENGE, alle, piste, HOEHEN, ART, ski, schichten, Schnitt, rose, kunde, warum};
+  return {setze, beleg, art, zeile, HAENGE, alle, piste, HOEHEN, ART, ski, schichten, Schnitt, rose, kunde, warum};
 })();

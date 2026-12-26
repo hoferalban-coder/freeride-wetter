@@ -92,7 +92,7 @@ function zeige() {
        <div class="leiste">${sp.map(([x, u]) => `<div class="sp">${kmh(x.wind)}<svg class="pfeil" viewBox="0 0 20 20" style="transform:rotate(${Math.round(x.richtung + 180)}deg)" aria-hidden="true"><path d="M10 1l6 17-6-4-6 4z"/></svg><small class="b">${kmh(x.boeen)}</small><small>${u}</small></div>`).join("")}</div>`) +
     zeile("temp", '<path d="M14 14.500V5a2 2 0 1 0-4 0v9.500a4 4 0 1 0 4 0zM12 9v8"/>', "Temperatur", `${z(Math.max(...lt))}° / ${z(Math.min(...lt))}°`,
       `<p>${o.ort}, 8 bis 16 Uhr im Mittel: <b>${ti ? z(ti.wert) : "–"} °C</b>. 8 von 10: ${bereich(ti, z, "°C")}</p>${oben("temp", z, "°C")}${weit}${wieso("temp")}`);
-  zeigeSchnee(); if ($("gebiet").dataset.g !== gebiet) { $("gebiet").dataset.g = gebiet; $("gebiet").innerHTML = Gebiet.html(gebiet); }
+  zeigeSchnee(); Gepasst.zeige(); if ($("gebiet").dataset.g !== gebiet) { $("gebiet").dataset.g = gebiet; $("gebiet").innerHTML = Gebiet.html(gebiet); }
   zeigeSzene(h, a, live, neu, boe);
 }
 
@@ -192,10 +192,10 @@ let rotTag = null, schnittDa = null, schneeVon = "", hoeheWahl = null, schneeWo 
 async function zeigeSchnee() {
   const el = $("schnee"), g = gebiet, n = tag, m = mess(ORTE[g].fremd ?? GEBIETE[g].schnee), schl = [g, n, stand.zeit, m?.ms].join(); if (schneeVon === schl) return; schneeVon = schl; schnittDa?.aus(); schnittDa = null;
   const uhr = n === versatz() ? Math.max(11, Math.min(15, Math.floor((Date.now() - tagesstunden(n)[0].ms) / H))) : 11, a = Schnee.alle(stand.stunden[g], g, n, m, uhr), pis = [...Schnee.HOEHEN[g]].reverse().map(h => Schnee.piste(stand.stunden[g], g, n, h, m, uhr)), stufe = n - versatz() <= 1 ? stand.law?.[g] ?? 0 : 0, wann = n === versatz() ? "heute" : "am " + wtag(n, {weekday: "long"}); hoeheWahl ??= 0;
-  el.innerHTML = `<h2>Wie fährt sich der Schnee ${wann}?</h2><div class="qkarte"><div class="qwo" role="group" aria-label="Piste oder Gelände"><button data-wo="piste">Piste</button><button data-wo="gelaende">Gelände</button></div><canvas class="qski" role="img" aria-label="Ski in diesem Schnee"></canvas><div class="qtext" role="status"></div><div class="qhoch" role="group" aria-label="Höhe"></div></div><p class="klein">Geschätzt für ${uhr} Uhr aus Temperatur, Schneefall und Wind der Tage davor. In Sonnenhängen wird der Schnee früher weich, im Schatten bleibt er länger hart. Wie gut präpariert ist, wissen wir nicht.</p>
+  el.innerHTML = `<h2>Wie fährt sich der Schnee ${wann}?</h2><div class="qkarte"><div class="qwo" role="group" aria-label="Piste oder Gelände"><button data-wo="piste">Piste</button><button data-wo="gelaende">Gelände</button></div><canvas class="qski" role="img" aria-label="Ski in diesem Schnee"></canvas><div class="qtext" role="status"></div><div class="qhoch" role="group" aria-label="Höhe"></div></div><p class="klein">Geschätzt für ${uhr} Uhr aus Temperatur, Schneefall und Wind der letzten drei Tage, soweit möglich mit Messwerten vom Lawinenwarndienst. In Sonnenhängen wird der Schnee früher weich, im Schatten bleibt er länger hart. Wie gut präpariert ist, wissen wir nicht.</p>
     <h2 class="sh">Was liegt da unter dir?</h2><div class="skarte"><p class="warte">Hole den Lagebericht …</p></div>`;
   const q = i => { hoeheWahl = i; const li = schneeWo === "piste" ? pis : a, x = li[i], t = Schnee.ART[x.a]; el.querySelectorAll("[data-wo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.wo === schneeWo)); el.querySelector(".qhoch").innerHTML = li.map((x, k) => `<button data-q="${k}" aria-pressed="${k === i}"><b>${x.h} m</b><span><i style="background:${Schnee.ART[x.a][1]}"></i>${Schnee.ART[x.a][0]}</span><small>${z(x.t)}°</small></button>`).join("");
-    el.querySelector(".qtext").innerHTML = `<b style="--f:${t[1]}">${t[0]}</b><p>${x.a === "schwer" && x.dichte < 85 ? "Locker gefallen, aber fast null Grad. Er wird jetzt schnell dichter." : t[2]} ${schneeWo === "gelaende" && stufe >= 4 ? `Bei Lawinenstufe ${stufe} bleibst du aber auf der Piste.` : t[3]}${(x.a === "nass" || x.a === "schwer") && x.dichte >= 85 ? ` Ein Kubikmeter wiegt beim Fallen rund ${Math.round(x.dichte / 10) * 10} kg, bei Pulver sind es 70.` : ""}</p>`; Schnee.ski(el.querySelector(".qski"), x.a, ruhig); };
+    el.querySelector(".qtext").innerHTML = `<b style="--f:${t[1]}">${t[0]}</b><p>${x.a === "schwer" && x.dichte < 85 ? "Locker gefallen, aber fast null Grad. Er wird jetzt schnell dichter." : t[2]} ${schneeWo === "gelaende" && stufe >= 4 ? `Bei Lawinenstufe ${stufe} bleibst du aber auf der Piste.` : t[3]}${(x.a === "nass" || x.a === "schwer") && x.dichte >= 85 ? ` Ein Kubikmeter wiegt beim Fallen rund ${Math.round(x.dichte / 10) * 10} kg, bei Pulver sind es 70.` : ""}</p>${schneeWo === "gelaende" && Schnee.beleg(x) ? `<p class="qbeleg">${Schnee.beleg(x)}</p>` : ""}`; Schnee.ski(el.querySelector(".qski"), x.a, ruhig); };
   q(hoeheWahl); el.onclick = e => { const b = e.target.closest("button"); if (b?.dataset.wo) { schneeWo = b.dataset.wo; q(hoeheWahl); } if (b?.dataset.q) { const i = +b.dataset.q; q(i); el.querySelectorAll("[data-q]")[i].focus({preventScroll: true}); } };
   const datum = new Date(Date.parse(stand.heute + "T12:00Z") + n * 864e5).toISOString().slice(0, 10); let b = await Lage.hole(datum), von = datum; if (b.fehlt && datum > heute()) { b = await Lage.hole(heute()); von = heute(); } rotTag = von === datum ? null : versatz();
   if (schneeVon !== schl) return; const l = Lage.fuer(b, g), k = el.querySelector(".skarte"), tagName = new Date(von + "T12:00Z").toLocaleDateString("de-AT", {timeZone: "UTC", weekday: "long"}); if (!l) { k.innerHTML = `<p class="warte">${b.netz ? "Der Lagebericht konnte nicht geladen werden." : "Noch kein Lagebericht da."} <a href="https://lawinen.report/">Selbst nachschauen</a></p>`; schneeVon = b.netz ? "" : schl; return; }
@@ -239,10 +239,13 @@ async function lade() {
     if (!a.ok) throw new Error(a.status);
     const h = heute(), roh = await a.json(), werte = rechne(roh, lern, h); if (!Object.keys(werte).length) throw new Error("leer");
     const st = Object.fromEntries(Object.keys(ORTE).map(g => [g, stunden(roh, lern, h, g).map(s => Object.fromEntries(Object.entries(s).map(([k, x]) => [k, k === "ms" || x === null ? x : +x.toFixed(2)])))]));
-    const lb = await holLaw; stand = {zeit: Date.now(), heute: h, law: lb.bulletins ? Object.fromEntries(Object.keys(ORTE).map(g => [g, Lage.fuer(lb, g)?.stufe ?? 0])) : {}, werte, stunden: st, mess: await holMess ?? stand?.mess, lage: await holLage}; tag = 0; stunde = null; merke(SPEICHER, stand);
+    const runden = l => l.map(s => Object.fromEntries(Object.entries(s).map(([k, x]) => [k, k === "ms" || x === null ? x : +x.toFixed(2)]))), vor = Object.fromEntries(Object.keys(ORTE).map(g => [g, runden(stunden(roh, lern, h, g, 72)).filter(x => x.temp != null)]));
+    const lb = await holLaw, tr = g => { const l = Lage.fuer(lb, g), p = l?.probleme.find(q => q.art === "wind_slab") ?? (/triebschnee/i.test(`${l?.decke} ${l?.text}`) ? l.probleme.find(q => q.art === "new_snow") : null); return p ? p.ab : null; }; stand = {vor, trieb: lb.bulletins ? Object.fromEntries(Object.keys(ORTE).map(g => [g, tr(g)])) : {}, zeit: Date.now(), heute: h, law: lb.bulletins ? Object.fromEntries(Object.keys(ORTE).map(g => [g, Lage.fuer(lb, g)?.stufe ?? 0])) : {}, werte, stunden: st, mess: await holMess ?? stand?.mess, lage: await holLage}; tag = 0; stunde = null; merke(SPEICHER, stand);
   } catch (x) { console.warn(x); fehler = navigator.onLine === false ? "Kein Internet" : "Neue Daten konnten nicht geladen werden"; const m = await holMess; if (m && stand) { stand.mess = m; merke(SPEICHER, stand); } }
-  laeuft = false; zeige(); if (!fehler) vielleichtFeiern();
+  laeuft = false; vorher(); zeige(); if (!fehler) vielleichtFeiern();
 }
+// Rückblick an die Schneebeurteilung geben, Messwerte der letzten drei Tage nachladen
+function vorher() { if (!stand) return; Gepasst.neu(heute(), ORTE); for (const g in ORTE) Schnee.setze(g, {vor: stand.vor?.[g] ?? [], trieb: stand.trieb?.[g] ?? null}); Verlauf.drei().then(() => { schneeVon = ""; zeige(); }).catch(() => {}); }
 const auffrischen = () => { if (!stand || stand.heute !== heute() || Date.now() - stand.zeit > H) lade(); else { zeige(); vielleichtFeiern(); } };
 
 document.addEventListener("click", e => {
@@ -261,6 +264,6 @@ addEventListener("resize", schneien);
 
 document.body.insertAdjacentHTML("afterbegin", DEFS);
 $("setup").innerHTML = `<svg class="grat" viewBox="0 0 340 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120V70l40-34 26 22 44-50 40 46 34-22 46 44 36-30 74 52v22z"/></svg><svg class="ich" viewBox="-60 -170 125 172" aria-hidden="true">${STEHT}</svg><div><h2>Stubai Local</h2>${UNTERSCHRIFT}</div>`;
-zeige(); auffrischen();
+vorher(); zeige(); auffrischen();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

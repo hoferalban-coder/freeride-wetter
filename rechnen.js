@@ -16,7 +16,7 @@ const schneeteil = (st, t) => WEICH[st] ? 100 / (67.92 + 51.25 * Math.exp(Math.m
 function adresse(lern) {
   const modelle = [...new Set(Object.values(lern).flatMap(l => Object.keys(l.modelle)))], s = Object.values(STATIONEN);
   return "https://api.open-meteo.com/v1/forecast?latitude=" + s.map(x => x[0]) + "&longitude=" + s.map(x => x[1]) + "&elevation=" + s.map(x => x[2]) +
-    "&hourly=" + Object.values(VAR) + "&models=" + modelle + "&wind_speed_unit=ms&timezone=UTC&past_days=1&forecast_days=7";
+    "&hourly=" + Object.values(VAR) + "&models=" + modelle + "&wind_speed_unit=ms&timezone=UTC&past_days=4&forecast_days=7";
 }
 
 // h: Stundenwerte einer Station, tag: "2026-12-24". Alle Uhrzeiten in MEZ (UTC+1), wie beim Lernen.
@@ -70,12 +70,12 @@ function rechne(antwort, lern, heute) {
   });
   return aus;
 }
-// Stundenverlauf eines Gebiets ab heute 0 Uhr MEZ, mit denselben Korrekturen und Gewichten.
-function stunden(antwort, lern, heute, gebiet) {
+// Stundenverlauf eines Gebiets ab heute 0 Uhr MEZ, mit denselben Korrekturen und Gewichten. davor: stattdessen so viele Stunden vor heute
+function stunden(antwort, lern, heute, gebiet, davor = 0) {
   const {haupt, schnee} = GEBIETE[gebiet], st = Object.keys(STATIONEN), a = antwort[st.indexOf(haupt)].hourly, b = antwort[st.indexOf(schnee)].hourly;
   const start = Date.parse(heute + "T00:00Z") - H, i0 = Math.round((start - Date.parse(a.time[0] + "Z")) / H), aus = [];
-  for (let i = 0; i < TAGE * 24; i++) {
-    const v = VORLAUF[Math.floor(i / 24)], k = i0 + i, hol = (h, g, mo) => h[VAR[g] + "_" + mo]?.[k] ?? null;
+  for (let i = -davor; i < (davor ? 0 : TAGE * 24); i++) {
+    const v = VORLAUF[Math.max(0, Math.floor(i / 24))], k = i0 + i, hol = (h, g, mo) => h[VAR[g] + "_" + mo]?.[k] ?? null;
     const misch = (g) => {
       let s = 0, w = 0;
       for (const [mo, [korr, gew]] of Object.entries(lern[`${haupt}|${g}|${v}`].modelle)) {

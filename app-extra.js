@@ -24,10 +24,11 @@ function wetterlage(l, von, bis, nass) {
   return {text, nullgrad, aus, v, wort};
 }
 
-// Ist Tag n ein Bluebird-Tag? Viel frischer Schnee der letzten zwei Tage, dann Sonne und wenig Wind.
+// Ist Tag n ein Bluebird-Tag? Viel frischer Schnee der letzten zwei Tage, dann Sonne und wenig Wind. Der Schnee muss oben auch gut sein, und ab Lawinenstufe 4 wird nicht gefeiert
 function bluebird(stand, gebiet, n) {
   const st = GEBIETE[gebiet].schnee, w = k => stand.werte[`${st}|schnee|${k}`]?.wert ?? 0, tag = stand.stunden[gebiet].slice(n * 24 + 9, n * 24 + 16);
   const cm = n ? Math.round(w(n)) + Math.round(w(n - 1)) : Math.max(w(0), stand.mess?.[st === "SERL" ? "FSEE2" : st]?.HSD48 ?? 0);
+  if (cm < 20 || n <= 1 && stand.law?.[gebiet] >= 4 || !Schnee.alle(stand.stunden[gebiet], gebiet, n, null).slice(0, 2).some(x => ["pulver", "teils", "schwer"].includes(x.a))) return 0;
   return cm >= 20 && tag.length === 7 && schnitt(tag.map(s => s.wolken)) < 50 && !tag.some(s => s.nass) && Math.max(...tag.map(s => s.boeen ?? 0)) * 3.6 < 60 ? cm : 0;
 }
 
