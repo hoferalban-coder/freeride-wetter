@@ -21,3 +21,7 @@ Die Night of Colours ist nur ein Hinweis mit Link zur Schlick 2000. Die Rodelsze
 ## Pisten, Lifte und Hütten
 
 `berg/*-wege.json` enthält Pisten, Lifte und Hütten je Gebiet. Quelle: © OpenStreetMap-Mitwirkende (ODbL), Höhen aus dem Geländemodell. `zeigen.js` zeichnet sie, holt sie beim Antippen heran und steuert das Mitfahren. Was gerade offen ist, steht nur auf der Seite des Skigebiets.
+
+## Skispiel
+
+Kachel „Selbst fahren“ im 3D-Bereich. `fahren.js` enthält Gelände, Fahrphysik, Skifahrer und Spuren, `spiel.js` und `spiel.css` das Spiel: Lifte, Zeitrennen, Slalom, Sprünge, Slopestyle mit Rails, Freeride, Lawine, Ton und Menüs. `berg/*-spiel.webp` ist das feine Gelände mit 1,75 m Punktabstand aus dem BEV ALS DTM 1 m (CC BY 4.0), gespeichert als Unterschied zum 7-m-Raster. Auf Pisten ist es geglättet, im Gelände bleiben Mulden und Kuppen. Schanzen, Rails, Tore und Skipässe sind erfunden. Das Spiel sagt nichts darüber, ob ein Hang in echt sicher ist.

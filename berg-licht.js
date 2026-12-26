@@ -152,17 +152,21 @@ void main(){vec2 g=vU*vec2(512.,256.);float l=max(0.,.5*log2(max(dot(dFdx(g),dFd
   vec3 c=a*(uLichtF*d*vS*(.35+.8*li)*mix(.55,1.,wolkenschatten(vP))+mix(vec3(dot(uAmbient,vec3(.3,.45,.25))),uAmbient,.45)*(.24+.8*li));c*=mix(1.,.62,smoothstep(1200.,4200.,distance(vP,uAug)));o=vec4(aus(dunst(c,vP)),1.);}`];
 // Dinge: Skifahrer, Gondeln, Häuser, Raupen, Schirme ---------------------------------
 BERG.P.ding = [vs(`
-layout(location=0) in vec4 aG;layout(location=1) in vec3 aN;layout(location=2) in vec4 aP;layout(location=3) in vec4 aQ;uniform mat4 uVP;uniform vec3 uLichtR,uLichtF,uAmbient;uniform sampler2D uSchatten;uniform float uNacht;uniform vec3 uFarbe[6];out vec3 vC;out vec3 vP;out float vL;
+layout(location=0) in vec4 aG;layout(location=1) in vec3 aN;layout(location=2) in vec4 aP;layout(location=3) in vec4 aQ;uniform mat4 uVP;uniform vec3 uLichtR,uLichtF,uAmbient;uniform sampler2D uSchatten;uniform float uNacht;uniform vec3 uFarbe[6];out vec3 vC;out vec3 vP;out vec3 vG;out vec3 vN;out float vL;flat out int vM;
 vec3 f(float x){return pow(vec3(mod(floor(x/65536.),256.),mod(floor(x/256.),256.),mod(x,256.))/255.,vec3(2.2));}
 void main(){float c=cos(aP.w),s=sin(aP.w),k=cos(aQ.x),l=sin(aQ.x);vec3 p=aG.xyz,n=aN;p=vec3(p.x*k-p.y*l,p.x*l+p.y*k,p.z);n=vec3(n.x*k-n.y*l,n.x*l+n.y*k,n.z);
   p*=aQ.y;p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);n=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);p+=aP.xyz;int i=int(aG.w+.5);vec3 a=i==0?f(aQ.z):i==1?f(aQ.w):uFarbe[i-2];
-  float sh=max(abs(aP.x),abs(aP.z))<3584.?texture(uSchatten,(aP.xz+3584.)/7168.).r:1.;vL=i==7?1.:0.;
-  vC=a*(uLichtF*max(dot(n,uLichtR)*.8+.2,0.)*sh+uAmbient*(.65+.35*n.y));vP=p;gl_Position=uVP*vec4(p,1.);}`), kopf + wolk + `in vec3 vC;in vec3 vP;in float vL;out vec4 o;
-void main(){vec3 c=vC*mix(.5,1.,wolkenschatten(vP));c+=vL*vec3(1.,.62,.24)*uNacht*.55;o=vec4(aus(dunst(c,vP)),1.);}`];
+  float sh=max(abs(aP.x),abs(aP.z))<3584.?texture(uSchatten,(aP.xz+3584.)/7168.).r:1.;vL=i==7?1.:0.;vG=aG.xyz;vN=n;vM=i+(aG.w>-1.&&aN.y>.8?100:0)+(abs(aN.x)>abs(aN.z)?200:0);
+  vC=a*(uLichtF*max(dot(n,uLichtR)*.8+.2,0.)*sh+uAmbient*(.65+.35*n.y));vP=p;gl_Position=uVP*vec4(p,1.);}`), kopf + wolk + `in vec3 vC;in vec3 vP;in vec3 vG;in vec3 vN;in float vL;flat in int vM;out vec4 o;
+void main(){vec3 c=vC*mix(.5,1.,wolkenschatten(vP));int m=vM%100;float D=distance(vP,uAug);
+  // Holzbretter, Glas mit Spiegelung, weicher Schnee
+  if(m==5&&D<260.){float x=vM>=200?vG.z:vG.x,b=vG.y*4.2,f=abs(fract(b)-.5),w=fwidth(b);c*=mix(1.,.5+.5*smoothstep(.5,.5-max(.07,w*1.5),f),smoothstep(.7,.2,w));c*=.82+.36*rau(vec2(x*.6+floor(b)*7.3,floor(b)*3.1))*smoothstep(260.,60.,D)+.12*rau(vec2(x*2.,vG.y*38.))*smoothstep(40.,8.,D);}
+  if(m==7){vec3 r=reflect(normalize(vP-uAug),normalize(vN));float fr=.25+.6*pow(1.-abs(dot(normalize(vP-uAug),normalize(vN))),3.);c=mix(c*.35,uAmbient*(r.y>0.?mix(1.15,.75,r.y):.95)+uLichtF*pow(max(dot(r,uLichtR),0.),180.)*2.,fr);}
+c+=vL*vec3(1.,.62,.24)*uNacht*.55;o=vec4(aus(dunst(c,vP)),1.);}`];
 // Seile und Stützen: Striche mit Mindestbreite ------------------------------------
-BERG.P.strich = [vs(`layout(location=0) in vec2 aG;layout(location=1) in vec4 aA;layout(location=2) in vec4 aB;uniform mat4 uVP;uniform vec2 uBild;out vec3 vP;out float vH;out float vA;
-void main(){vec4 a=uVP*vec4(aA.xyz,1.),b=uVP*vec4(aB.xyz,1.);vec4 p=aG.y<.5?a:b;vec2 d=normalize((b.xy/max(b.w,.1)-a.xy/max(a.w,.1))*uBild+1e-4);float px=aA.w*uBild.y*1.2/max(p.w,1.),w=max(px,1.15);vA=min(1.,max(px,.45)/1.15+.25);
-  p.xy+=vec2(-d.y,d.x)*aG.x*w/uBild*p.w;vP=aG.y<.5?aA.xyz:aB.xyz;vH=aB.w;gl_Position=a.w<.5||b.w<.5?vec4(2,2,2,1):p;}`), kopf + `in vec3 vP;in float vH;in float vA;out vec4 o;void main(){vec3 a=vec3(vH);o=vec4(aus(dunst(a*(uLichtF*.45+uAmbient),vP)),vA);}`];
+BERG.P.strich = [vs(`layout(location=0) in vec2 aG;layout(location=1) in vec4 aA;layout(location=2) in vec4 aB;uniform mat4 uVP;uniform vec2 uBild;out vec3 vP;out float vH;out float vA;out float vS;out vec3 vR;uniform vec3 uAug;
+void main(){vS=aG.x;vec3 ri=cross(aB.xyz-aA.xyz,aA.xyz-uAug);vR=ri/max(length(ri),1e-3);vec4 a=uVP*vec4(aA.xyz,1.),b=uVP*vec4(aB.xyz,1.);vec4 p=aG.y<.5?a:b;vec2 d=normalize((b.xy/max(b.w,.1)-a.xy/max(a.w,.1))*uBild+1e-4);float px=aA.w*uBild.y*1.2/max(p.w,1.),w=max(px,1.15);vA=min(1.,max(px,.45)/1.15+.25);
+  p.xy+=vec2(-d.y,d.x)*aG.x*w/uBild*p.w;vP=aG.y<.5?aA.xyz:aB.xyz;vH=aB.w;gl_Position=a.w<.5||b.w<.5?vec4(2,2,2,1):p;}`), kopf + `in vec3 vP;in float vH;in float vA;in float vS;in vec3 vR;out vec4 o;void main(){vec3 a=vec3(vH),z=normalize(uAug-vP),n=normalize(vR*vS*.96+normalize(z-vR*dot(z,vR))*sqrt(max(1.-vS*vS*.92,0.)));o=vec4(aus(dunst(a*(uLichtF*(max(dot(n,uLichtR),0.)*.8+.12)+uAmbient*(.8+.2*n.y)),vP)),vA);}`];
 // Weiche Wölkchen: Staublawine, Schneefahnen, Rauch, Lichter ----------------------------
 BERG.P.staub = [vs(`layout(location=0) in vec2 aG;layout(location=1) in vec4 aP;layout(location=2) in vec4 aQ;uniform mat4 uVP;uniform vec3 uR,uU;out vec2 vU;out vec4 vQ;out vec3 vP;
 void main(){vec3 p=aP.xyz+(uR*aG.x+uU*aG.y)*aP.w;if(aQ.y>6.5)p=aP.xyz+vec3(aG.x,aG.x*aQ.z+aG.y*aQ.w,aG.y)*aP.w;vU=aG;vQ=aQ;vP=p;gl_Position=uVP*vec4(p,1.);}`), kopf + `in vec2 vU;in vec4 vQ;in vec3 vP;out vec4 o;uniform vec3 uR,uU,uV;uniform float uWolken;
