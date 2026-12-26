@@ -9,18 +9,43 @@ const wink = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
 // Rippen auf der Piste, Buckel auf schwarzen Pisten und Schanzen
 const KACHEL = 64, FEIN = 256, SMAX = 8;
 const HSP = `
-uniform sampler2D uPiste,uWellen,uSpielM;uniform vec3 uRelief;uniform vec4 uSchA[${SMAX}],uSchB[${SMAX}];
+uniform sampler2D uPiste,uWellen,uSpielM;uniform highp sampler2D uDetail;uniform vec3 uRelief;uniform vec4 uSchA[${SMAX}],uSchB[${SMAX}];
+// Laserscan mit 1,75 m: weiche Fläche aus vier gefilterten Zugriffen
+float feinH(vec2 p){vec2 t=(p+3584.)/1.75-.5,i=floor(t),f=t-i,s=1.-f,a=s*s*s/6.,b=(3.*f*f*f-6.*f*f+4.)/6.,d=f*f*f/6.,c=1.-a-b-d,g0=a+b,g1=c+d,k0=(i-.5+b/g0)/4096.,k1=(i+1.5+d/g1)/4096.;
+  return g0.y*(g0.x*textureLod(uDetail,k0,0.).r+g1.x*textureLod(uDetail,vec2(k1.x,k0.y),0.).r)+g1.y*(g0.x*textureLod(uDetail,vec2(k0.x,k1.y),0.).r+g1.x*textureLod(uDetail,k1,0.).r);}
 float hSp(vec2 p){vec2 u=clamp((p+3584.)/7.-.5,vec2(1.),vec2(1021.999));ivec2 i=ivec2(u);vec2 t=u-vec2(i),s=1.-t;
   vec4 wx=vec4(s.x*s.x*s.x,3.*t.x*t.x*t.x-6.*t.x*t.x+4.,3.*s.x*s.x*s.x-6.*s.x*s.x+4.,t.x*t.x*t.x)/6.,wy=vec4(s.y*s.y*s.y,3.*t.y*t.y*t.y-6.*t.y*t.y+4.,3.*s.y*s.y*s.y-6.*s.y*s.y+4.,t.y*t.y*t.y)/6.;float h=0.;
   for(int j=0;j<4;j++){ivec2 k=i+ivec2(-1,j-1);h+=wy[j]*dot(wx,vec4(texelFetch(uHoehe,k,0).r,texelFetch(uHoehe,k+ivec2(1,0),0).r,texelFetch(uHoehe,k+ivec2(2,0),0).r,texelFetch(uHoehe,k+ivec2(3,0),0).r));}
   float pi=smoothstep(-2.5,1.5,(textureLod(uPiste,(p+3584.)/7168.,0.).g*255.-128.)/3.);vec3 w=textureLod(uWellen,p/${KACHEL}.,0.).rgb;float bu=textureLod(uSpielM,(p+3584.)/7168.,0.).r;
-  h+=mix(w.r*uRelief.x,w.g*uRelief.y,pi)+w.b*uRelief.z*bu;
+  h+=feinH(p)+mix(w.r*uRelief.x,w.g*uRelief.y,pi)+w.b*uRelief.z*bu;
   for(int j=0;j<${SMAX};j++){vec4 A=uSchA[j],B=uSchB[j];if(B.y<=0.)continue;vec2 d=p-A.xy;float a=dot(d,A.zw),b=abs(d.x*A.w-d.y*A.z);if(a<-1.||a>B.x+B.w+16.||b>B.z+2.)continue;
     float y=a<B.x?pow(max(a,0.)/B.x,1.7):a<B.x+B.w?mix(1.,.5,smoothstep(0.,.55,a-B.x)):.5*(1.-smoothstep(0.,15.,a-B.x-B.w));h+=B.y*y*smoothstep(B.z+1.4,B.z-.2,b);}
   return h;}
 `;
 const bspl = t => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6]; };
 const glatt = (a, b, x) => { const t = klemm((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// Feines Gelände: 8 Bit mit Wurzelkennlinie, nahe null millimetergenau, außen bis 6 m
+const LUT = Float32Array.from({length: 256}, (_, i) => { const e = (i - 128) / 127; return Math.sign(e) * e * e * 6; }), halb = (() => { const f = new Float32Array(1), u = new Uint32Array(f.buffer); return Uint16Array.from(LUT, x => { f[0] = x; const b = u[0], e = (b >> 23 & 255) - 112; return e < 1 ? b >> 16 & 0x8000 : b >> 16 & 0x8000 | e << 10 | b >> 13 & 1023; }); })();
+async function ladeFein(g) {
+  const r = await fetch(`berg/${g}-spiel.webp`); if (!r.ok) throw new Error("Spielgelände " + r.status); const bm = await createImageBitmap(await r.blob(), {colorSpaceConversion: "none", premultiplyAlpha: "none"}), o = new Uint8Array(4096 * 4096), c = document.createElement("canvas"); c.width = 4096; c.height = 512; const k = c.getContext("2d", {willReadFrequently: true});
+  for (let s = 0; s < 8; s++) { k.drawImage(bm, 0, -s * 512); const d = k.getImageData(0, 0, 4096, 512).data; for (let i = 0, q = s * 512 * 4096; i < 4096 * 512; i++) o[q + i] = d[i * 4]; await new Promise(r => setTimeout(r)); } bm.close(); c.width = c.height = 0; return o;
+}
+// Neigung des ganzen Geländes in eine Textur rechnen, damit auch ferne Hänge jede Mulde zeigen
+BERG.P.gelN = [`#version 300 es
+void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`, `#version 300 es
+precision highp float;precision highp sampler2D;uniform sampler2D uHoehe,uDetail;out vec4 o;
+float d(ivec2 p){return texelFetch(uDetail,clamp(p,ivec2(0),ivec2(4095)),0).r;}
+void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 u=clamp((vec2(P)+.5)*.25-.5,vec2(1.),vec2(1021.999));ivec2 i=ivec2(u);vec2 t=u-vec2(i),s=1.-t;
+  vec4 wx=vec4(s.x*s.x*s.x,3.*t.x*t.x*t.x-6.*t.x*t.x+4.,3.*s.x*s.x*s.x-6.*s.x*s.x+4.,t.x*t.x*t.x)/6.,wy=vec4(s.y*s.y*s.y,3.*t.y*t.y*t.y-6.*t.y*t.y+4.,3.*s.y*s.y*s.y-6.*s.y*s.y+4.,t.y*t.y*t.y)/6.,ax=vec4(-s.x*s.x,3.*t.x*t.x-4.*t.x,-3.*s.x*s.x+4.*s.x,t.x*t.x)*.5,ay=vec4(-s.y*s.y,3.*t.y*t.y-4.*t.y,-3.*s.y*s.y+4.*s.y,t.y*t.y)*.5;vec2 g=vec2(0.);
+  for(int j=0;j<4;j++){ivec2 k=i+ivec2(-1,j-1);vec4 h=vec4(texelFetch(uHoehe,k,0).r,texelFetch(uHoehe,k+ivec2(1,0),0).r,texelFetch(uHoehe,k+ivec2(2,0),0).r,texelFetch(uHoehe,k+ivec2(3,0),0).r);g+=vec2(wy[j]*dot(ax,h),ay[j]*dot(wx,h));}g/=7.;
+  float a=d(P+ivec2(-1,-1)),b=d(P+ivec2(0,-1)),c=d(P+ivec2(1,-1)),e=d(P+ivec2(-1,0)),f=d(P+ivec2(1,0)),k=d(P+ivec2(-1,1)),l=d(P+ivec2(0,1)),m=d(P+ivec2(1,1));g+=vec2(3.*(c+m-a-k)+10.*(f-e),3.*(k+m-a-c)+10.*(l-b))/(32.*1.75);
+  vec3 n=normalize(vec3(-g.x,1.,-g.y));float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;o=vec4(n.xz*.5+.5+r/255.,0.,1.);}`];
+Berg.prototype.feinTextur = function (d) {
+  const gl = this.gl, t = gl.createTexture(), z = 512; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); const par = (a, b, c) => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, a); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, 4096, 4096); par(gl.LINEAR); const b = new Uint16Array(4096 * z); for (let y = 0; y < 4096; y += z) { for (let i = 0, q = y * 4096; i < b.length; i++) b[i] = halb[d[q + i]]; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, 4096, z, gl.RED, gl.HALF_FLOAT, b); }
+  const n = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, n); gl.texStorage2D(gl.TEXTURE_2D, 13, gl.RG8, 4096, 4096); par(gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, n, 0); gl.viewport(0, 0, 4096, 4096); this.nimm("gelN", {uHoehe: this.t.uHoehe, uDetail: t}); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.SCISSOR_TEST); for (let y = 0; y < 4096; y += 512) { gl.scissor(0, y, 4096, 512); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); } gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.bindTexture(gl.TEXTURE_2D, n); gl.generateMipmap(gl.TEXTURE_2D); return [t, n];
+};
 // Kachelbares Rauschen für die Wellen, einmal berechnet
 function wellen() {
   const n = FEIN, o = new Float32Array(n * n * 4), lage = (f, saat) => { const r = zufall(saat), g = Array.from({length: f * f}, () => r()); return (x, y) => { x *= f / n; y *= f / n; const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = (p, k) => g[(k % f + f) % f * f + (p % f + f) % f]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v - .5; }; };
@@ -31,7 +56,7 @@ function wellen() {
 // Welt des Spiels: Höhe, Schneeart, Hindernisse
 class Welt {
   constructor(b) {
-    this.b = b; this.d = b.d; this.hr = b.h; this.rnd = b.d.rand; this.wel = Welt.w ??= wellen(); this.relief = [.3, .03, 0]; this.schanzen = []; this.nah = []; this.wetter({neu: 5, temp: -5, spur: .3});
+    this.b = b; this.d = b.d; this.hr = b.h; this.rnd = b.d.rand; this.wel = Welt.w ??= wellen(); this.relief = [.3, .03, 0]; this.schanzen = []; this.rails = []; this.nah = []; this.wetter({neu: 5, temp: -5, spur: .3});
     // Schwarze Pisten bekommen Buckel, aber nicht am Rand
     const m = this.maske = new Uint8Array(N * N); for (const w of b.d.wege.piste) if (w.s === "s") for (const [x, z] of BERG.rund(w.p)) for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const X = x + i * 7, Z = z + j * 7, r = Math.hypot(i, j) * 7, k = klemm((Z + W) / 7 | 0, 0, N - 1) * N + klemm((X + W) / 7 | 0, 0, N - 1), s = (this.rnd[k] - 128) / 3; m[k] = Math.max(m[k], 255 * glatt(2, 9, s) * glatt(26, 14, r)); }
     // Bäume und feste Dinge in Feldern zu 14 m
@@ -41,12 +66,14 @@ class Welt {
     for (const l of b.lift) for (const q of l.stuetzen ?? []) rein(q[0], q[1], .55, 14, "stuetze");
   }
   // neu: Neuschnee in cm, temp in Grad, spur: wie zerfahren (0 bis 1)
-  wetter(w) { this.w = w; const t = w.temp; this.tief = klemm(w.neu / 45, .12, 1); this.eis = klemm((-t - 3) / 9, 0, 1) * klemm(1 - w.neu / 6, 0, 1) * (.35 + .65 * w.spur); this.sulz = klemm((t - .5) / 5, 0, 1); this.relief = [.2 + .3 * this.tief, .012 + .06 * w.spur * w.spur, .55]; }
+  wetter(w) { this.w = w; const t = w.temp; this.tief = klemm(w.neu / 45, .12, 1); this.eis = klemm((-t - 3) / 9, 0, 1) * klemm(1 - w.neu / 6, 0, 1) * (.35 + .65 * w.spur); this.sulz = klemm((t - .5) / 5, 0, 1); this.relief = [(.06 + .2 * this.tief) * (this.d.detail ? 1 : 1.8), .012 + .06 * w.spur * w.spur, .55]; }
   bspline(x, z) { const h = this.hr, u = klemm((x + W) / 7 - .5, 1, 1021.999), v = klemm((z + W) / 7 - .5, 1, 1021.999), i = u | 0, j = v | 0, a = bspl(u - i), b = bspl(v - j); let s = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * N + i - 1; s += b[q] * (h[k] * a[0] + h[k + 1] * a[1] + h[k + 2] * a[2] + h[k + 3] * a[3]); } return s; }
   zw(f, x, z) { const u = klemm((x + W) / 7 - .5, 0, 1022.99), v = klemm((z + W) / 7 - .5, 0, 1022.99), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i; return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + N] * (1 - a) + f[k + N + 1] * a) * b; }
   rand(x, z) { return (this.zw(this.rnd, x, z) - 128) / 3; }
+  // Rest aus dem Laserscan, dieselbe weiche Fläche wie auf der Grafikkarte
+  fein(x, z) { const D = this.d.detail; if (!D) return 0; const u = klemm((x + W) / 1.75 - .5, 1, 4093.99), v = klemm((z + W) / 1.75 - .5, 1, 4093.99), i = u | 0, j = v | 0, a = bspl(u - i), b = bspl(v - j); let s = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * 4096 + i - 1; s += b[q] * (LUT[D[k]] * a[0] + LUT[D[k + 1]] * a[1] + LUT[D[k + 2]] * a[2] + LUT[D[k + 3]] * a[3]); } return s; }
   h(x, z) {
-    let y = this.bspline(x, z); const pi = glatt(-2.5, 1.5, this.rand(x, z)), n = FEIN, u = (x / KACHEL * n - .5), v = (z / KACHEL * n - .5), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = this.wel, q = (p, k) => ((k & 255) * n + (p & 255)) * 4, k0 = q(i, j), k1 = q(i + 1, j), k2 = q(i, j + 1), k3 = q(i + 1, j + 1), c = o => (w[k0 + o] * (1 - a) + w[k1 + o] * a) * (1 - b) + (w[k2 + o] * (1 - a) + w[k3 + o] * a) * b, bu = this.zw(this.maske, x, z) / 255;
+    let y = this.bspline(x, z) + this.fein(x, z); const pi = glatt(-2.5, 1.5, this.rand(x, z)), n = FEIN, u = (x / KACHEL * n - .5), v = (z / KACHEL * n - .5), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, w = this.wel, q = (p, k) => ((k & 255) * n + (p & 255)) * 4, k0 = q(i, j), k1 = q(i + 1, j), k2 = q(i, j + 1), k3 = q(i + 1, j + 1), c = o => (w[k0 + o] * (1 - a) + w[k1 + o] * a) * (1 - b) + (w[k2 + o] * (1 - a) + w[k3 + o] * a) * b, bu = this.zw(this.maske, x, z) / 255;
     y += pi < 1 ? c(0) * this.relief[0] * (1 - pi) : 0; if (pi > 0) y += c(1) * this.relief[1] * pi; if (bu > .003) y += c(2) * this.relief[2] * bu;
     for (const s of this.nah) y += this.schanze(s, x, z); return y;
   }
@@ -69,15 +96,23 @@ class Welt {
 class Fahrer {
   constructor(welt) { this.welt = welt; this.leicht = true; this.ereignis = []; this.setze(0, 0, 0); }
   setze(x, z, yaw, v = 0) {
-    this.p = [x, this.welt.h(x, z), z]; const n = this.n = this.welt.normale(x, z); this.yaw = yaw; const f = this.richtung(); this.v = f.map(q => q * v); this.boden = true; this.steht = v < .5; this.kante = 0; this.neig = 0; this.tief = .3; this.quer = 0; this.dreh = 0; this.dreht = 0; this.sturz = 0; this.auf = 0; this.lade = 0; this.luft = 0; this.flip = 0; this.flipV = 0; this.spin = 0; this.spinV = 0; this.griff = 0; this.griffZeit = 0; this.last = 1; this.rutsch = 0; this.stoss = 0; this.stossV = 0; this.wackel = 0; this.schub = 0; this.weg = 0; this.gut = [[x, z, yaw]]; this.gutT = 0; this.absprung = null; this.sprungAlt = false; this.zeit = 0; this.ereignis.length = 0; this.s = this.welt.schnee(x, z, n[1]); return this;
+    this.p = [x, this.welt.h(x, z), z]; const n = this.n = this.welt.normale(x, z); this.yaw = yaw; const f = this.richtung(); this.v = f.map(q => q * v); this.boden = true; this.steht = v < .5; this.kante = 0; this.neig = 0; this.tief = .3; this.quer = 0; this.dreh = 0; this.dreht = 0; this.rail = null; this.sw = false; this.grab = 0; this.grabs = new Set(); this.sturz = 0; this.auf = 0; this.lade = 0; this.luft = 0; this.flip = 0; this.flipV = 0; this.spin = 0; this.spinV = 0; this.griff = 0; this.griffZeit = 0; this.last = 1; this.rutsch = 0; this.stoss = 0; this.stossV = 0; this.wackel = 0; this.schub = 0; this.weg = 0; this.gut = [[x, z, yaw]]; this.gutT = 0; this.absprung = null; this.sprungAlt = false; this.zeit = 0; this.ereignis.length = 0; this.s = this.welt.schnee(x, z, n[1]); return this;
   }
   get tempo() { return Math.hypot(...this.v); }
   // Fahrtrichtung in der Hangebene
   richtung() { const n = this.n, sx = Math.sin(this.yaw), cz = Math.cos(this.yaw), y = -(n[0] * sx + n[2] * cz) / Math.max(n[1], .2), l = 1 / Math.hypot(sx, y, cz); return [sx * l, y * l, cz * l]; }
+  // Auf dem Rail: in seiner Richtung weiter, mit links und rechts quer stellen, Springen zum Abheben
+  aufRail(r, a) { this.rail = r; this.railA = a; this.railM = 0; this.railQ = 0; this.boden = true; this.last = 1; const w = this.v[0] * r.d3[0] + this.v[1] * r.d3[1] + this.v[2] * r.d3[2]; this.railV = Math.max(2, w); this.railSpin = Math.round(Math.abs(this.spin) / PI) * 180; this.flip = this.flipV = this.spin = this.spinV = 0; this.griff = 0; this.dreh = 0; this.stossV -= 1.6; this.melde("rail auf", {}); }
+  rutschen(dt, e) {
+    const r = this.rail, los = !e.sprung && this.sprungAlt; this.sprungAlt = e.sprung; this.railV += (-G * r.d3[1] - .35 * Math.sign(this.railV)) * dt; this.railA += this.railV * dt; this.railM += this.railV * dt; const a = this.railA; this.p = [r.x + r.d3[0] * a, r.y + r.d3[1] * a, r.z + r.d3[2] * a]; this.v = r.d3.map(q => q * this.railV); this.yaw += wink(Math.atan2(r.dx, r.dz) - this.yaw) * Math.min(1, dt * 14); this.n = norm([-r.d3[0] * r.d3[1], 1 - r.d3[1] * r.d3[1], -r.d3[2] * r.d3[1]]);
+    this.quer += (e.lenk * 1.5 - this.quer) * Math.min(1, dt * 8); this.railQ = Math.max(this.railQ, Math.abs(this.quer)); this.neig *= 1 - Math.min(1, dt * 8); this.kante = 0; this.rutsch = 0; if (e.sprung) this.lade = Math.min(1, this.lade + dt / .55); this.tief += ((e.sprung ? .55 + .4 * this.lade : .42) - this.tief) * Math.min(1, dt * 9); this.stossV += (-this.stoss * 130 - this.stossV * 15) * dt; this.stoss += this.stossV * dt;
+    if (los || a > r.l || a < -.2) { if (los) { this.v[1] += 2 + 1.5 * this.lade; } this.rail = null; this.boden = false; this.luft = 0; this.lade = 0; this.vorFrei = this.zurFrei = false; this.griffZeit = 0; this.grabs = new Set(); this.sw = false; this.absprung = {p: this.p.slice(), v: this.railV, y: this.p[1]}; this.pitch0 = this.pitchL = Math.asin(klemm(r.d3[1], -1, 1)); this.melde("rail", {m: this.railM, quer: this.railQ > .9, spin: this.railSpin}); }
+  }
   melde(art, o = {}) { this.ereignis.push({art, ...o}); }
   schritt(dt, e) {
     this.zeit += dt; const W0 = this.welt, p = this.p, v = this.v; let v0 = Math.hypot(v[0], v[1], v[2]);
     if (this.sturz > 0) return this.fallen(dt, e);
+    if (this.rail) return this.rutschen(dt, e);
     const druck = e.sprung && !this.sprungAlt, los = !e.sprung && this.sprungAlt; this.sprungAlt = e.sprung;
     if (this.boden) {
       const e0 = .55 + Math.min(v0, 30) * .018, zr = v0 > 3 ? e0 / v0 : 0, n = this.n = W0.normale(p[0] - v[0] * zr, p[2] - v[2] * zr, e0), s = this.s = W0.schnee(p[0], p[2], n[1]); let f = this.richtung(); const q = kreuz(n, f); // q zeigt nach links vom Fahrer aus gesehen: rechts ist -q
@@ -88,7 +123,7 @@ class Fahrer {
       const k = this.kante, R = misch(15.5, 13, s.piste), carve = vf * Math.sin(Math.abs(k) * 1.08) / R, dreh = 1.75 * Math.abs(k) * Math.exp(-Math.abs(vf) / 13) + (e.brems > .2 ? .5 * Math.abs(k) : 0), grenz = halt * (.94 + .34 * glatt(.72, 1, Math.abs(k))) / Math.max(Math.abs(vf), 1), om = Math.sign(k) * Math.min(carve + dreh, Math.max(grenz, .18), 2.6);
       this.yaw -= om * dt; this.omega = om;
       // Fast im Stand am Hang: Ski drehen von selbst talwärts, wenn nicht gebremst wird
-      if (v0 < 2.2 && hang > .07 && e.brems < .2 && Math.abs(e.lenk) < .25) { const tal = Math.atan2(n[0], n[2]); this.yaw += klemm(wink(tal - this.yaw), -1, 1) * dt * 1.1; }
+      if (v0 < 2.2 && hang > .07 && e.brems < .2 && Math.abs(e.lenk) < .25 && !(e.hock > .3)) { const tal = Math.atan2(n[0], n[2]); this.yaw += klemm(wink(tal - this.yaw), -1, 1) * dt * 1.1; }
       f = this.richtung(); const q2 = kreuz(n, f), g = [G * n[1] * n[0], G * (n[1] * n[1] - 1), G * n[1] * n[2]]; // Schwerkraft entlang der Hangebene
       v[0] += g[0] * dt; v[1] += g[1] * dt; v[2] += g[2] * dt;
       const vq = v[0] * q2[0] + v[1] * q2[1] + v[2] * q2[2], hs = Math.min(Math.abs(vq), halt * dt * (e.brems > .3 ? .6 : 1)); for (let i = 0; i < 3; i++) v[i] -= q2[i] * Math.sign(vq) * hs; this.rutsch += ((Math.abs(vq) > .25 ? Math.abs(vq) : 0) - this.rutsch) * Math.min(1, dt * 9);
@@ -96,15 +131,17 @@ class Fahrer {
       v0 = Math.hypot(...v); const hocke = e.hock * (1 - e.brems), luftw = misch(.0036, .0016, hocke) + s.zieh, quer = Math.min(1, this.rutsch / 6), bremse = e.brems * (6.2 + .28 * s.halt) * (s.piste > .5 ? 1 - .4 * s.eis : .85), ab = Math.min(v0, (G * n[1] * this.last * (s.reib + quer * .06) + v0 * v0 * luftw + bremse) * dt); if (v0 > 1e-4) for (let i = 0; i < 3; i++) v[i] *= 1 - ab / v0;
       // Im Flachen anschieben
       const vs = e.hock > .4 ? 7.6 : 5.6; if (v0 < vs && e.brems < .2 && gf < .9 && gf > -2.6) { const a = 3 * (1 - v0 / (vs + .2)) + Math.max(0, -gf) * .7; for (let i = 0; i < 3; i++) v[i] += f[i] * a * dt; this.schub = Math.min(1, this.schub + dt * 4); } else this.schub = Math.max(0, this.schub - dt * 3);
+      // Bergauf im Grätenschritt: nach vorne drücken. Rückwärts wegrutschen gibt es nicht, die Kanten halten
+      const vl = v[0] * f[0] + v[1] * f[1] + v[2] * f[2], steig = e.hock > .3 && gf < -.8 && hang < 1.4; if (gf < -.3 && vl < (steig ? 1.7 : 0)) { const a = ((steig ? 1.7 : 0) - vl) * Math.min(1, dt * 9); for (let i = 0; i < 3; i++) v[i] += f[i] * a; if (steig) this.schub = Math.min(1, this.schub + dt * 7); }
       if (e.brems > .5 && v0 < .7) { v[0] = v[1] = v[2] = 0; this.steht = true; this.melde("steht"); return; }
       // Haltung
       const ziel = klemm(Math.atan2(vf * om, G * 1.05), -1.08, 1.08); this.neig += (ziel - this.neig) * (1 - Math.exp(-dt * 9)); const qz = e.brems > .15 ? (Math.abs(this.neig) > .05 ? Math.sign(this.neig) : this.querS ?? 1) * 1.2 * e.brems * glatt(.6, 3, v0) : klemm(this.rutsch * .07, 0, .5) * Math.sign(om); if (Math.abs(this.neig) > .1) this.querS = Math.sign(this.neig); this.quer += (qz - this.quer) * (1 - Math.exp(-dt * 7));
       if (e.sprung) this.lade = Math.min(1, this.lade + dt / .55); const tz = e.sprung ? .55 + .4 * this.lade : Math.max(.2 + Math.abs(this.neig) * .45, hocke * .95, e.brems * .55) + (s.piste < .5 ? .06 : 0); this.tief += (tz - this.tief) * (1 - Math.exp(-dt * 9));
-      if (this.dreh) { this.dreht += dt; if (this.dreht > 1.1) { this.dreh -= Math.sign(this.dreh) * Math.min(Math.abs(this.dreh), dt * 5); } }
+      if (this.dreh) { this.dreht += dt; if (this.dreht > 7 || e.brems > .5) { this.dreh -= Math.sign(this.dreh) * Math.min(Math.abs(this.dreh), dt * 5); } }
       // Bewegen. Beine schlucken kleine Wellen, bei Kanten und Schanzen geht es in die Luft
       const altVy = v[1]; p[0] += v[0] * dt; p[2] += v[2] * dt; const y1 = p[1] + v[1] * dt, h = W0.h(p[0], p[2]); this.weg += v0 * dt; let ab2 = false;
       if (los) { const kr = 2.1 + 1.6 * this.lade; v[0] += n[0] * kr; v[1] += n[1] * kr + .3; v[2] += n[2] * kr; this.lade = 0; ab2 = true; this.pop = true; } else if (y1 - h > .035 + .11 * (1 - this.tief) && v0 > 5) { ab2 = true; this.pop = false; }
-      if (ab2) { p[1] = Math.max(y1, h + .01); this.boden = false; this.luft = 0; this.flip = 0; this.flipV = 0; this.vorFrei = this.zurFrei = false; this.spin = 0; this.spinV = this.pop ? -om * .5 : 0; this.griffZeit = 0; this.lade = 0; this.absprung = {p: p.slice(), v: v0, y: p[1]}; this.last = 0; this.pitch0 = Math.asin(klemm(f[1], -1, 1)); this.pitchL = this.pitch0; this.stehF = f; return; }
+      if (ab2) { p[1] = Math.max(y1, h + .01); this.boden = false; this.luft = 0; this.flip = 0; this.flipV = 0; this.vorFrei = this.zurFrei = false; this.spin = 0; this.spinV = this.pop ? -om * .5 : 0; this.griffZeit = 0; this.grabs = new Set(); this.sw = Math.abs(this.dreh) > 2; this.lade = 0; this.absprung = {p: p.slice(), v: v0, y: p[1]}; this.last = 0; this.pitch0 = Math.asin(klemm(f[1], -1, 1)); this.pitchL = this.pitch0; this.stehF = f; return; }
       p[1] = h; const n1 = W0.normale(p[0] - v[0] * zr, p[2] - v[2] * zr, e0), vn = v[0] * n1[0] + v[1] * n1[1] + v[2] * n1[2]; for (let i = 0; i < 3; i++) v[i] -= n1[i] * vn;
       const druckN = klemm(n[1] - vn / dt / G * .5 + Math.abs(vf * om) / G * .5, 0, 3); this.last += (druckN - this.last) * Math.min(1, dt * 10); void altVy;
       if (s.fels > .5 && v0 > 6) { if ((this.felsT = (this.felsT ?? 0) + dt * v0) > 26) { this.felsT = 0; this.umfallen("Felsen erwischt", v0); return; } if (Math.random() < dt * 8) this.melde("fels"); } else this.felsT = Math.max(0, (this.felsT ?? 0) - dt * 10);
@@ -113,12 +150,15 @@ class Fahrer {
       // In der Luft: drehen mit links und rechts, Salto mit vor und zurück
       this.luft += dt; const k = v0 * .0022 * dt; v[0] -= v[0] * k; v[1] -= v[1] * k + G * dt; v[2] -= v[2] * k; for (let i = 0; i < 3; i++) p[i] += v[i] * dt; this.weg += v0 * dt;
       const h = W0.h(p[0], p[2]), hoehe = p[1] - h, zl = -e.lenk * 5.6, bald = v[1] < 0 ? hoehe / Math.max(1, -v[1]) : 9;
-      if (Math.abs(e.lenk) > .25) this.spinV += (zl - this.spinV) * Math.min(1, dt * 4.5); else { // loslassen: auslaufen und zur nächsten halben Drehung ausrichten
+      const haelt = e.griff && this.luft > .15; // Im Griff läuft die Drehung einfach weiter, der Stick wählt den Griff
+      if (haelt) { if (!this.hielt) this.grab = 0; const g = e.lenk < -.5 ? 1 : e.lenk > .5 ? 2 : e.hock > .55 && this.vorFrei ? 3 : e.brems > .55 ? 4 : 0; if (g) this.grab = g; if (this.griff > .75) this.grabs.add(this.grab); } this.hielt = haelt;
+      if (haelt) ; else if (Math.abs(e.lenk) > .25) this.spinV += (zl - this.spinV) * Math.min(1, dt * 4.5); else { // loslassen: auslaufen und zur nächsten halben Drehung ausrichten
         const z = Math.round((this.spin + this.spinV * .12) / PI) * PI; this.spinV += (klemm((z - this.spin) * (this.leicht ? 6 : 3.5), -5, 5) - this.spinV) * Math.min(1, dt * 7); }
       if (e.hock < .3) this.vorFrei = true; if (e.brems < .3) this.zurFrei = true; // Wer schon in der Hocke abhebt, will keinen Salto: erst loslassen, dann neu drücken
-      const fw = e.hock > .55 && this.vorFrei ? 1 : e.brems > .55 && this.zurFrei ? -1 : 0; if (fw && this.luft > .12 && (hoehe > .8 || Math.abs(this.flip) > .3)) this.flipV += (fw * 5.4 - this.flipV) * Math.min(1, dt * 4.5); else { const z = Math.round((this.flip + this.flipV * .15) / (2 * PI)) * 2 * PI; this.flipV += (klemm((z - this.flip) * (this.leicht ? 5.5 : 3), -5, 5) - this.flipV) * Math.min(1, dt * 6); }
+      const fw = e.hock > .55 && this.vorFrei ? 1 : e.brems > .55 && this.zurFrei ? -1 : 0; if (haelt) ; else if (fw && this.luft > .12 && (hoehe > .8 || Math.abs(this.flip) > .3)) this.flipV += (fw * 5.4 - this.flipV) * Math.min(1, dt * 4.5); else { const z = Math.round((this.flip + this.flipV * .15) / (2 * PI)) * 2 * PI; this.flipV += (klemm((z - this.flip) * (this.leicht ? 5.5 : 3), -5, 5) - this.flipV) * Math.min(1, dt * 6); }
       this.spin += this.spinV * dt; this.flip += this.flipV * dt; const gr = e.griff && this.luft > .15 ? 1 : 0; this.griff += (gr - this.griff) * Math.min(1, dt * 9); if (this.griff > .6) this.griffZeit += dt; this.neig += (klemm(-this.spinV * .06, -.4, .4) - this.neig) * Math.min(1, dt * 4); this.kante *= 1 - Math.min(1, dt * 3); this.tief += ((fw || gr ? .95 : bald < .3 ? .2 : .55) - this.tief) * Math.min(1, dt * 7); this.quer *= 1 - Math.min(1, dt * 6); this.rutsch = 0;
       const lage = Math.atan2(v[1], Math.hypot(v[0], v[2])); this.pitchL += (klemm(lage, -.9, .5) - this.pitchL) * Math.min(1, dt * 1.6);
+      for (const r of W0.rails) { const X = p[0] - r.x, Z = p[2] - r.z, a = X * r.dx + Z * r.dz; const q = X * r.dz - Z * r.dx, y = r.y + r.d3[1] * a; if (a < -5 || a > r.l - .6 || Math.abs(q) > 1.5 || Math.abs(p[1] - y) > 3) continue; { const k = Math.min(1, dt * 7); p[0] -= r.dz * q * k; p[2] += r.dx * q * k; } if (a < -.1 || Math.abs(q) > .75) continue; if (p[1] < y + .06 && p[1] > y - .7 && v[1] < 2 && Math.abs(wink(this.flip)) < 1) { this.aufRail(r, a); return; } }
       if (hoehe <= 0) { const m = W0.normale(p[0], p[2], .8); if (this.luft < .1 && v[0] * m[0] + v[1] * m[1] + v[2] * m[2] > .2) p[1] = h + .01; else this.landen(h); }
     }
     // Hindernisse
@@ -129,8 +169,8 @@ class Fahrer {
   }
   landen(h) {
     const p = this.p, v = this.v; p[1] = h; const n = this.n = this.welt.normale(p[0], p[2], .8), s = this.s = this.welt.schnee(p[0], p[2], n[1]), vn = -(v[0] * n[0] + v[1] * n[1] + v[2] * n[2]), v0 = Math.hypot(...v); for (let i = 0; i < 3; i++) v[i] += n[i] * vn;
-    const weich = s.tief * 5 + s.sulz * 1.5 + (this.leicht ? 2.5 : 0), rest = Math.abs(wink(this.flip)), fahrt = Math.hypot(v[0], v[2]), vy = fahrt > 2 ? Math.atan2(v[0], v[2]) : this.yaw, dy = wink(this.yaw + this.spin - vy), halb = Math.abs(dy) > PI / 2, schief = halb ? PI - Math.abs(dy) : Math.abs(dy), tol = this.leicht ? 1.25 : 1; this.boden = true; this.melde("auf", {vn, v: v0, pulver: s.tief});
-    const o = {luft: this.luft, weite: Math.hypot(p[0] - this.absprung.p[0], p[2] - this.absprung.p[2]), tief: this.absprung.y - p[1], spin: Math.round(Math.abs(this.spin) / PI) * 180, links: this.spin > 0, flip: Math.round(this.flip / (2 * PI)), griff: this.griffZeit, vn, rueck: halb, ab: this.absprung};
+    const weich = s.tief * 5 + s.sulz * 1.5 + (this.leicht ? 2.5 : 0), rest = Math.abs(wink(this.flip)), fahrt = Math.hypot(v[0], v[2]), vy = fahrt > 2 ? Math.atan2(v[0], v[2]) : this.yaw, dy = wink(this.yaw + (this.sw ? PI : 0) + this.spin - vy), halb = Math.abs(dy) > PI / 2, schief = halb ? PI - Math.abs(dy) : Math.abs(dy), tol = this.leicht ? 1.25 : 1; this.boden = true; this.melde("auf", {vn, v: v0, pulver: s.tief});
+    const o = {luft: this.luft, weite: Math.hypot(p[0] - this.absprung.p[0], p[2] - this.absprung.p[2]), tief: this.absprung.y - p[1], spin: Math.round(Math.abs(this.spin) / PI) * 180, links: this.spin > 0, flip: Math.round(this.flip / (2 * PI)), griff: this.griffZeit, grabs: [...this.grabs], sw: this.sw, vn, rueck: halb, ab: this.absprung};
     if (rest > 1.05 * tol && this.luft > .3) return this.umfallen("Salto nicht fertig gedreht", v0); if (schief > .98 * tol && fahrt > 6) return this.umfallen("Quer gelandet", v0); if (vn > 11 + weich) return this.umfallen("Zu hart gelandet", v0);
     this.yaw = vy; this.dreh = halb ? PI : 0; this.dreht = 0; const wack = rest > .55 * tol || schief > .5 * tol || vn > 7.5 + weich; if (wack) { this.wackel = .9; for (let i = 0; i < 3; i++) v[i] *= .78; } o.sauber = !wack;
     this.stossV -= klemm(vn * .55, .4, 5.5); this.last = klemm(1 + vn * .3, 1, 3); this.flip = this.spin = this.spinV = this.flipV = 0; this.griff = 0; this.tief = Math.min(1, this.tief + vn * .06); this.melde("landung", o); this.luft = 0;
@@ -155,7 +195,7 @@ class Lotse {
     const vor = 4 + v * .72; b.auf(l, Math.min(l.lang, bs + vor), this.r); const w = wink(Math.atan2(this.r.x - p[0], this.r.z - p[2]) - f.yaw); let lenk = klemm(-w * 2.1, -1, 1); if (Math.abs(lenk) < .05) lenk = 0;
     // Engste Kurve voraus bestimmt das Tempo
     let vm = this.max; const a = {}, c = {}; for (let d = 6; d < 20 + v * 2.2; d += 7) { if (bs + d + 9 > l.lang) break; b.auf(l, bs + d - 4, a); b.auf(l, bs + d + 9, c); const kr = Math.abs(wink(Math.atan2(a.dx, a.dz) - Math.atan2(c.dx, c.dz))) / 13, vk = Math.sqrt(9.4 * this.mut / Math.max(kr, .004)); vm = Math.min(vm, Math.sqrt(vk * vk + 2 * 4 * Math.max(0, d - 4))); }
-    const zu = v - vm; if (!f.boden) return {lenk: 0, hock: 0, brems: 0, sprung: false, griff: false}; return {lenk, hock: zu < -4 && Math.abs(lenk) < .3 ? 1 : 0, brems: zu > .5 ? klemm(zu / 3, .2, 1) : 0, sprung: false, griff: false};
+    const zu = v - vm; if (!f.boden) return {lenk: 0, hock: 0, brems: 0, sprung: false, griff: false}; return {lenk, hock: zu < -4 && (Math.abs(lenk) < .3 || v < 3) ? 1 : 0, brems: zu > .5 ? klemm(zu / 3, .2, 1) : 0, sprung: false, griff: false};
   }
 }
 
@@ -172,9 +212,9 @@ Object.assign(Berg.prototype, {
     // Ski: quer beim Bremsen, aufgekantet in der Kurve
     const sf = drehUm(f, n, -qa), sr = kreuz(sf, n), auf = n, breit = .13 + .07 * Math.abs(neig) + (z.schub ?? 0) * .05, schieb = z.schub ? S(t * 5.2) * z.schub : 0, kant = klemm(neig * 1.02 + (Math.abs(qa) > .5 ? Math.sign(qa) * .35 : 0), -1.1, 1.1), fuss = [], voraus = -Math.sign(neig) * Math.abs(neig) * .12;
     const hang = z.luft ?? 0;
-    for (const s of [-1, 1]) { const X = drehUm(sr, sf, kant), Y = kreuz(X, sf).map(q => -q), y0 = Math.abs(S(kant)) * .055 + (hang ? (z.kreuz ?? 0) * s * .1 : 0); let sF = sf, m = add(add(add(p, sr, s * breit), sf, s * voraus), auf, y0 + .02), Z = sf; if (schieb) { Z = sF = drehUm(sf, n, -s * .32 * z.schub); m = add(add(m, sr, s * Math.max(0, s * schieb) * .16), sf, -Math.max(0, s * schieb) * .25); m = add(m, auf, Math.max(0, -s * schieb) * .06); }
-      if (hang && z.griff) { Z = drehUm(sf, n, s * .16 * z.griff); }
-      const X2 = kreuz(Z, Y).map(q => -q); Q(m, .1, .02, 1.16, X2, Y, Z, k.ski); Q(add(m, Y, .012), .045, .004, .9, X2, Y, Z, k.ski2); for (const [a, b, h, w] of [[.68, .24, .022, .16], [.86, .17, .068, .38], [-.68, .24, .016, -.1]]) { const Zz = drehUm(Z, X2, w), Yy = drehUm(Y, X2, w); Q(add(add(m, Z, a), Y, h), .108, .018, b, X2, Yy, Zz, a > .8 ? k.ski2 : k.ski); }
+    for (const s of [-1, 1]) { const X = drehUm(sr, sf, kant), Y = kreuz(X, sf), y0 = Math.abs(S(kant)) * .055 + (hang ? (z.kreuz ?? 0) * s * .1 : 0); let sF = sf, m = add(add(add(p, sr, s * breit), sf, s * voraus), auf, y0 + .02), Z = sf; if (schieb) { Z = sF = drehUm(sf, n, -s * .32 * z.schub); m = add(add(m, sr, s * Math.max(0, s * schieb) * .16), sf, -Math.max(0, s * schieb) * .25); m = add(m, auf, Math.max(0, -s * schieb) * .06); }
+      if (hang && z.griff) { const g = z.grab ?? 0, q = z.griff; Z = drehUm(sf, n, s * [.16, -.24, .1, .06, .05][g] * q); m = add(m, auf, [.05, .1 + s * .03, .12, .06, .06][g] * q); const kipp = g === 3 ? .34 : g === 4 && s === 1 ? -.62 : g === 2 ? -.3 : 0; if (kipp) Z = drehUm(Z, X, kipp * q); }
+      const X2 = norm(kreuz(Z, Y)); if (hang && z.griff) Y.splice(0, 3, ...kreuz(X2, Z)); Q(m, .1, .02, 1.16, X2, Y, Z, k.ski); Q(add(m, Y, .012), .045, .004, .9, X2, Y, Z, k.ski2); for (const [a, b, h, w] of [[.68, .24, .022, .16], [.86, .17, .068, .38], [-.68, .24, .016, -.1]]) { const Zz = drehUm(Z, X2, w), Yy = drehUm(Y, X2, w); Q(add(add(m, Z, a), Y, h), .108, .018, b, X2, Yy, Zz, a > .8 ? k.ski2 : k.ski); }
       // Bindung und Schuh
       Q(add(add(m, Z, .17), Y, .035), .07, .045, .09, X2, Y, Z, 0x24282d); Q(add(add(m, Z, -.17), Y, .04), .07, .06, .08, X2, Y, Z, 0x24282d); const b = add(add(m, Y, .085), Z, .0); Q(b, .1, .1, .3, X2, Y, Z, k.schuh); E(add(b, Z, .12), .052, .05, .075, X2, Y, Z, k.schuh); fuss.push({m: b, X: X2, Y, Z}); }
     // Becken: über den Ski, in die Kurve gelegt. Der Oberkörper bleibt aufrechter
@@ -191,8 +231,8 @@ Object.assign(Berg.prototype, {
     for (const [i, s] of [-1, 1].entries()) {
       const sch = add(add(brust, rr, s * .195), rumpf, .085); let hand = add(add(add(sch, vorn, .4), rechts, s * (.17 - .1 * hk)), up, -.24 + .16 * hk);
       if (z.schub) hand = add(add(hand, vorn, -.3 * (.5 + .5 * S(t * 5.2 * 2))), up, -.12 * (.5 + .5 * S(t * 5.2 * 2))); if (hk > .02) hand = misch(hand, add(add(add(kopfM, vorn, .24), rechts, s * .085), up, -.14), hk); if (stock * s > 0) hand = add(add(hand, vorn, .16 * Math.abs(stock)), up, .1 * Math.abs(stock)); hand = add(hand, up, neig * s * -.14);
-      if (hang) hand = misch(hand, add(add(sch, rechts, s * (.42 + .05 * S(t * 7 + i))), up, .02 + .2 * tr + .06 * S(t * 6 + i * 2)), hang * (1 - hk) * .85); if (z.griff && i === 1) hand = misch(hand, add(add(fuss[1].m, fuss[1].X, .1), fuss[1].Z, .28), z.griff); if (tr && !hang) hand = misch(hand, add(add(sch, rechts, s * .3), up, .5), tr);
-      const d = Math.hypot(...sub(hand, sch)); if (d > .58) hand = add(sch, norm(sub(hand, sch)), .58); const elb = gelenk(sch, hand, .3, .285, add(add(mal(up, -1), rechts, s * .75), vorn, -.35)); this.glied(sch, elb, .067, k.jacke, gl); E(sch, .082, .082, .082, rr, rumpf, rf, k.jacke); E(elb, .06, .06, .06, rr, rumpf, rf, k.jacke); this.glied(elb, hand, .056, k.jacke, gl); E(hand, .054, .054, .054, rr, rumpf, rf, 0x15181c);
+      if (hang) hand = misch(hand, add(add(sch, rechts, s * (.42 + .05 * S(t * 7 + i))), up, .02 + .2 * tr + .06 * S(t * 6 + i * 2)), hang * (1 - hk) * .85); if (z.griff && i === 1) { const [b, x, l] = [[1, .1, .24], [0, .02, .34], [0, .05, -.26], [1, .02, .66], [1, .03, -.62]][z.grab ?? 0], u = fuss[b]; hand = misch(hand, add(add(u.m, u.X, x), u.Z, l), z.griff); } if (tr && !hang) hand = misch(hand, add(add(sch, rechts, s * .3), up, .5), tr);
+      const d = Math.hypot(...sub(hand, sch)); const arm = z.griff && i === 1 ? .66 : .58; if (d > arm) hand = add(sch, norm(sub(hand, sch)), arm); const elb = gelenk(sch, hand, .3, .285, add(add(mal(up, -1), rechts, s * .75), vorn, -.35)); this.glied(sch, elb, .067, k.jacke, gl); E(sch, .082, .082, .082, rr, rumpf, rf, k.jacke); E(elb, .06, .06, .06, rr, rumpf, rf, k.jacke); this.glied(elb, hand, .056, k.jacke, gl); E(hand, .054, .054, .054, rr, rumpf, rf, 0x15181c);
       const unten = norm(add(add(mal(up, -.8 + hk * .62), vorn, -.62 - hk * .5 + Math.max(0, stock * s) * 1.25 - (z.schub ? .3 : 0)), rechts, s * (.12 + hang * .2 - hk * .06))), sp = add(hand, unten, 1.02); this.glied(add(hand, unten, -.1), sp, .0095, 0xc4cbd2, gl); const te = add(hand, unten, .94), tx = norm(kreuz(unten, vorn)), ty = kreuz(tx, unten); this.teil("zyl", te, mal(tx, .042), mal(unten, .012), mal(ty, .042), 0x24282d, gl);
     }
     return {huefte, kopf: kopfM, brust};
@@ -216,9 +256,11 @@ void main(){vec2 u=(vP.xz+3584.)/7168.;vec3 n0=normalize(texture(uNorm,u).xyz*2.
 // Gelände fürs Spiel: Boden und Bäume mit der feinen Oberfläche
 { const [v, f] = BERG.P.boden, tausch = (s, a, b) => { if (!s.includes(a)) throw new Error("Spielboden: " + a.slice(0, 40)); return s.replace(a, b); };
   let V = tausch(v, "layout(location=0)", HSP + "out vec3 vN;layout(location=0)"); V = tausch(V, "float h=uTeil<.5?hNah(p):0.;", "float e=max(.45,aK.z/46.),h=hSp(p);vN=vec3(hSp(p-vec2(e,0))-hSp(p+vec2(e,0)),2.*e,hSp(p-vec2(0,e))-hSp(p+vec2(0,e)));"); V = tausch(V, "p=clamp(p,vec2(-3580.),vec2(3580.));", "p=clamp(p,vec2(-3580.),vec2(3580.));if(uTeil>9.)p+=0.;"); V = tausch(V, "h-aG.z*60.", "h-aG.z*min(60.,aK.z*.4)");
-  let F = tausch(f, "in vec3 vP;out vec4 o;", "in vec3 vP;in vec3 vN;out vec4 o;uniform sampler2D uWellen;uniform vec3 uRelief;"); F = tausch(F, "n0=normalize(n0);", "n0=normalize(n0);n0=normalize(mix(normalize(vN),n0,smoothstep(260.,700.,D)));"); F = tausch(F, "if(D<160.){float t=0.;for(int i=0;i<27;", "if(false){float t=0.;for(int i=0;i<27;");
+  let F = tausch(f, "in vec3 vP;out vec4 o;", "in vec3 vP;in vec3 vN;out vec4 o;uniform sampler2D uWellen,uGelN;uniform vec3 uRelief;"); F = tausch(F, "n0=normalize(n0);", "vec2 gn=texture(uGelN,u).rg*2.-1.;gn-=.004;n0=vec3(gn.x,sqrt(max(1.-dot(gn,gn),.02)),gn.y);n0=normalize(mix(normalize(vN),n0,smoothstep(25.,110.,D)));"); F = tausch(F, "if(D<160.){float t=0.;for(int i=0;i<27;", "if(false){float t=0.;for(int i=0;i<27;");
+  // Das Relief steckt schon im Laserscan, nicht doppelt rechnen
+  F = tausch(F, "mix(1.55,.35,smoothstep(260.,40.,D))", "0.");
   // Körnung ganz nah, damit man Tempo spürt
   F = tausch(F, "float fw=smoothstep(.9,.62,n0.y)", "if(D<38.){float s=.09;vec2 g=q*3.7;float a=rau(g)+.5*rau(g*2.9),b=rau(g+vec2(s*3.7,0))+.5*rau((g+vec2(s*3.7,0))*2.9),c=rau(g+vec2(0,s*3.7))+.5*rau((g+vec2(0,s*3.7))*2.9);n=normalize(n+vec3(a-b,0,a-c)*mix(.34,.12+.2*uSpur,piste)*smoothstep(38.,6.,D));}\n  float fw=smoothstep(.9,.62,n0.y)"); BERG.P.bodenS = [V, F];
   const [bv, bf] = BERG.P.baum; BERG.P.baumS = [tausch(tausch(bv, "layout(location=0)", HSP + "layout(location=0)"), "float y=hNah(b);", "float y=hSp(b);h*=smoothstep(3.,8.,distance(uAug,vec3(b.x,min(max(uAug.y,y),y+h),b.y)));"), bf]; }
-Object.assign(BERG, {Welt, Fahrer, Lotse, GEWAND, SMAX, zufall, wink, drehUm, FEIN});
+Object.assign(BERG, {ladeFein, Welt, Fahrer, Lotse, GEWAND, SMAX, zufall, wink, drehUm, FEIN});
 }
