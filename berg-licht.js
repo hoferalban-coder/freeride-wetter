@@ -165,9 +165,13 @@ void main(){vec4 a=uVP*vec4(aA.xyz,1.),b=uVP*vec4(aB.xyz,1.);vec4 p=aG.y<.5?a:b;
   p.xy+=vec2(-d.y,d.x)*aG.x*w/uBild*p.w;vP=aG.y<.5?aA.xyz:aB.xyz;vH=aB.w;gl_Position=a.w<.5||b.w<.5?vec4(2,2,2,1):p;}`), kopf + `in vec3 vP;in float vH;in float vA;out vec4 o;void main(){vec3 a=vec3(vH);o=vec4(aus(dunst(a*(uLichtF*.45+uAmbient),vP)),vA);}`];
 // Weiche Wölkchen: Staublawine, Schneefahnen, Rauch, Lichter ----------------------------
 BERG.P.staub = [vs(`layout(location=0) in vec2 aG;layout(location=1) in vec4 aP;layout(location=2) in vec4 aQ;uniform mat4 uVP;uniform vec3 uR,uU;out vec2 vU;out vec4 vQ;out vec3 vP;
-void main(){vec3 p=aP.xyz+(uR*aG.x+uU*aG.y)*aP.w;vU=aG;vQ=aQ;vP=p;gl_Position=uVP*vec4(p,1.);}`), kopf + `in vec2 vU;in vec4 vQ;in vec3 vP;out vec4 o;uniform vec3 uR,uU,uV;uniform float uWolken;
+void main(){vec3 p=aP.xyz+(uR*aG.x+uU*aG.y)*aP.w;if(aQ.y>6.5)p=aP.xyz+vec3(aG.x,aG.x*aQ.z+aG.y*aQ.w,aG.y)*aP.w;vU=aG;vQ=aQ;vP=p;gl_Position=uVP*vec4(p,1.);}`), kopf + `in vec2 vU;in vec4 vQ;in vec3 vP;out vec4 o;uniform vec3 uR,uU,uV;uniform float uWolken;
 // vQ: Deckkraft, Art (0 Schneestaub, 1 Rauch, 2 Licht warm, 3 Licht weiß, 4 Funke, 5 bunt nach Zufall), Zufall, Eigenlicht
-void main(){float r=length(vU);if(r>1.)discard;if(vQ.y>1.5){float g=pow(1.-r,3.)+smoothstep(.16,.0,r)*1.5;vec3 c=vQ.y<2.5?vec3(1.,.66,.3):vQ.y<3.5?vec3(.85,.92,1.):vQ.y<4.5?vec3(1.,.5,.15):.25+.95*clamp(abs(mod(vQ.z*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);o=vec4(c*g*vQ.x,0.);return;}
+void main(){float r=length(vU);if(r>1.)discard;
+  // 6: gespritzter Schnee, körnig mit feinem Nebel dazwischen
+  if(vQ.y>6.5){o=vec4(vec3(0.),vQ.x*smoothstep(1.,.1,r));return;} // weicher Schatten am Boden
+  if(vQ.y>5.5){float a=vQ.z*6.283;vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*vU;float g=smoothstep(.55,.68,fbm(q*13.+vQ.z*91.)),m=smoothstep(.95,.1,r+(fbm(q*2.3+vQ.z*53.)-.5)*1.1);float d=clamp(m*(.34+g*1.1),0.,1.)*vQ.x*smoothstep(-1.,-.25,vU.y);if(d<.004)discard;float l=max(dot(-uV,uLichtR)*.3+.6,.25)+pow(max(dot(uV,uLichtR),0.),6.)*.9;o=vec4(aus(dunst(vec3(.93,.955,.99)*(uLichtF*l*(1.-vQ.w)+uAmbient*1.05),vP))*d,d);return;}
+  if(vQ.y>1.5){float g=pow(1.-r,3.)+smoothstep(.16,.0,r)*1.5;vec3 c=vQ.y<2.5?vec3(1.,.66,.3):vQ.y<3.5?vec3(.85,.92,1.):vQ.y<4.5?vec3(1.,.5,.15):.25+.95*clamp(abs(mod(vQ.z*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);o=vec4(c*g*vQ.x,0.);return;}
   float n=fbm(vU*1.9+vQ.z*37.),d=smoothstep(1.,.15,r+(n-.5)*.9);d*=vQ.x;if(d<.004)discard;
   vec3 k=normalize(uR*vU.x+uU*vU.y-uV*sqrt(max(1.-r*r,0.))*.9+vec3(n-.5)*.7);float l=max(dot(k,uLichtR)*.62+.3,0.)*(.55+.45*clamp(vU.y+.6,0.,1.));
   vec3 a=vQ.y<.5?vec3(.9,.93,.97):vec3(.55,.56,.6);vec3 lf=mix(uLichtF,vec3(.94,.98,1.05)*dot(uLichtF,vec3(.3,.45,.25))*.7,uWolken*uWolken);vec3 c=a*(lf*l*.95+uAmbient*(.6+.35*vU.y))*(1.-vQ.w);c=aus(dunst(c,vP));o=vec4(c*d,d);}`];

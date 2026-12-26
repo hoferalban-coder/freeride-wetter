@@ -70,7 +70,7 @@ function zeige() {
 
   const bt = [0, 1, 2, 3].find(n => n >= v && bluebird(stand, gebiet, n));
   $("bluebird").innerHTML = bt === undefined ? "" : `<button data-b="${bt}"><span><b>Bluebird ${bt === v ? "heute" : "am " + wtag(bt, {weekday: "long"})}!</b>${z(bluebird(stand, gebiet, bt))} cm frisch in zwei Tagen, dann Sonne${bt - v <= 1 && stand.law?.[gebiet] >= 3 ? `. Aber Lawinenstufe ${stand.law[gebiet]}!` : ""}</span><i>Feiern</i></button>`;
-  const bd = `<button data-film="1" style="background-image:url(berg/${gebiet}-bild.webp)"><span><b>Skitag in 3D</b>${{schlick: "Ein ganzer Tag am Sennjoch", elfer: "Ein ganzer Tag am Elfer", gletscher: "Ein ganzer Tag am Gletscher", serles: "Ein ganzer Tag unter der Serles"}[gebiet]} in einer Minute</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i></button>`; if ($("tag3d").dataset.g !== gebiet) { $("tag3d").innerHTML = bd; $("tag3d").dataset.g = gebiet; }
+  const bd = `<button data-film="1" style="background-image:url(berg/${gebiet}-bild.webp)"><span><b>Skitag in 3D</b>${{schlick: "Ein ganzer Tag am Sennjoch", elfer: "Ein ganzer Tag am Elfer", gletscher: "Ein ganzer Tag am Gletscher", serles: "Ein ganzer Tag unter der Serles"}[gebiet]} in einer Minute</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i></button>`; if ($("tag3d").dataset.g !== gebiet) { $("tag3d").innerHTML = bd + `<button data-spiel="1" class="spielk" style="background-image:url(berg/${gebiet}-bild.webp)"><span><b>Selbst fahren</b>Skispiel mit allen Pisten und Liften</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></i></button>`; $("tag3d").dataset.g = gebiet; }
   const bereich = (w, f, e) => w ? `${f(w.von)} bis ${f(w.bis)} ${e}` : "–", ti = wert(haupt, "temp", tag), wi = wert(haupt, "wind", tag), bo = wert(haupt, "boeen", tag);
   const sab = Math.max(0, n7 * 24 - 16, v * 24 + (istHeute ? jetztI : 0)), voll = n7 ? stand.stunden[gebiet].slice(n7 * 24 - 16, n7 * 24 + 8).reduce((x, y) => x + y.cm, 0) : 0,
     mal = voll > .5 && neu ? neu.wert / voll : 1, fenster = stand.stunden[gebiet].slice(sab, n7 * 24 + 8).map(x => ({ms: x.ms, cm: x.cm * mal})), max = Math.max(2, ...fenster.map(x => x.cm)), sp = l.slice(ab).map(x => [x, uhr(x.ms, {hour: "2-digit"})]);
@@ -176,14 +176,23 @@ function abendAuf(k) {
 // Skitag in 3D: wird erst beim Antippen geladen
 const skript = u => new Promise((ja, nein) => { const s = document.createElement("script"); s.src = u; s.onload = ja; s.onerror = () => { s.remove(); nein(new Error(u)); }; document.head.append(s); }); let filmDa = null;
 const ladeBerg = () => (filmDa ??= (async () => { for (const u of ["berg-licht.js", "berg.js", "leben.js", "zeigen.js", "tagesfilm.js"]) await skript(u); })()).catch(x => { filmDa = null; throw x; });
+let spielDa = null; const ladeSpiel = () => (spielDa ??= (async () => { await ladeBerg(); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "spiel.css"; await new Promise((r, x) => { l.onload = r; l.onerror = x; document.head.append(l); }); await skript("fahren.js"); await skript("spiel.js"); })()).catch(x => { spielDa = null; throw x; });
 let hangDa = null; const ladeHang = () => (hangDa ??= skript("hang.js")).catch(x => { hangDa = null; throw x; });
+// Schneemenge je Stunde so strecken, dass sie zur korrigierten Tagessumme passt
+const schneeMal = (g, n) => { const m = Math.min(TAGE - 1, n + 1), s = stand.stunden[g].slice(m * 24 - 16, m * 24 + 8).reduce((a, x) => a + x.cm, 0), w = wert(GEBIETE[g].schnee, "schnee", m); return s > .5 && w ? w.wert / s : 1; };
+async function zeigeSpiel() {
+  if (!stand) return; const k = $("tag3d").querySelector(".spielk"); k.classList.add("laedt");
+  try { await ladeSpiel(); } catch (x) { console.warn(x); k.classList.remove("laedt"); k.querySelector("span").lastChild.textContent = "Konnte nicht geladen werden. Bitte nochmal antippen."; return; }
+  k.classList.remove("laedt"); karte.stopp(); cancelAnimationFrame(bildLauf);
+  BERG.spiel({gebiet, tag: versatz(), ruhig, orte: ORTE, stunden: g => stand.stunden[g], mess: g => mess(ORTE[g].fremd ?? GEBIETE[g].schnee), schneeMal, law: g => stand.law?.[g] ?? 0, heute: stand.heute,
+    zu: g => { gebiet = g; stunde = null; merke(SPEICHER + "-gebiet", g); zeige(); $("tag3d").querySelector(".spielk")?.focus({preventScroll: true}); }});
+}
 async function zeigeFilm(rot) {
   if (!stand) return; const k = $("tag3d").querySelector("button"); k.classList.add("laedt");
   try { await ladeBerg(); } catch (x) { console.warn(x); k.classList.remove("laedt"); k.querySelector("span").lastChild.textContent = "Konnte nicht geladen werden. Bitte nochmal antippen."; return; }
   k.classList.remove("laedt"); karte.stopp(); cancelAnimationFrame(bildLauf); const v = versatz();
   BERG.film({gebiet, tag: rot === true && rotTag !== null ? rotTag : tag, ruhig, rot: rot === true, haenge: Schnee.HAENGE, gruende: (g, n, l) => Schnee.warum(l, Schnee.schichten(l, mess(ORTE[g].fremd ?? GEBIETE[g].schnee), "pulver")), heute: stand.heute, orte: ORTE, stunden: g => stand.stunden[g], mess: g => mess(ORTE[g].fremd ?? GEBIETE[g].schnee),
-    // Schneemenge je Stunde so strecken, dass sie zur korrigierten Tagessumme passt
-    schneeMal: (g, n) => { const m = Math.min(TAGE - 1, n + 1), s = stand.stunden[g].slice(m * 24 - 16, m * 24 + 8).reduce((a, x) => a + x.cm, 0), w = wert(GEBIETE[g].schnee, "schnee", m); return s > .5 && w ? w.wert / s : 1; },
+    schneeMal,
     tage: Array.from({length: TAGE - v}, (_, i) => [i + v, i === 0 ? "Heute" : wtag(i + v, {weekday: "short"})]), zu: (g, n) => { gebiet = g; tag = n; stunde = null; merke(SPEICHER + "-gebiet", g); zeige(); $("tag3d").querySelector("button")?.focus({preventScroll: true}); }});
 }
 
@@ -250,7 +259,7 @@ const auffrischen = () => { if (!stand || stand.heute !== heute() || Date.now() 
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (b?.closest("#grund") && !("zu" in b.dataset) || b?.closest("#schnee")) return b?.classList.contains("srot") ? zeigeFilm(true) : undefined; if (e.target.closest("#figur")) return springe(); if (e.target.id === "grund") return $("grund").close(); if (!b || b.id === "fzu") return;
-  if (b.closest("#film,#hang,#abend")) return; if (b.dataset.film) return zeigeFilm(); if (b.dataset.ev) return abendAuf(b.dataset.ev); if (b.id === "spruch") return warum(); if (b.dataset.warum) return warum(b.dataset.warum); if ("zu" in b.dataset) return $("grund").close(); if (b.dataset.b) return feiern(+b.dataset.b);
+  if (b.closest("#film,#hang,#abend,#spiel")) return; if (b.dataset.spiel) return zeigeSpiel(); if (b.dataset.film) return zeigeFilm(); if (b.dataset.ev) return abendAuf(b.dataset.ev); if (b.id === "spruch") return warum(); if (b.dataset.warum) return warum(b.dataset.warum); if ("zu" in b.dataset) return $("grund").close(); if (b.dataset.b) return feiern(+b.dataset.b);
   if (b.id === "neu") return lade();
   if (b.dataset.g) { gebiet = b.dataset.g; stunde = null; merke(SPEICHER + "-gebiet", gebiet); }
   else if (b.dataset.t) { tag = +b.dataset.t; stunde = null; }
