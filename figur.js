@@ -107,7 +107,7 @@ Object.assign(Berg.prototype, {
       const a1 = norm(sub(A.elb, A.sch)), b1 = quer(A.pol, a1), a2 = norm(sub(A.hand, A.elb)), b2 = quer(A.pol, a2); S(3 + i, A.sch, a1, b1, kreuz(a1, b1)); S(5 + i, A.elb, a2, b2, kreuz(a2, b2)); const y = mal(A.unten, -1), z = quer(a2, y); S(7 + i, A.hand, kreuz(z, y), y, z);
       if (J.ski) { const q = J.ski[i]; S(15 + i, add(q.m, q.Y, -.012), q.X, q.Y, q.Z); } else M.fill(0, (15 + i) * 12, (16 + i) * 12); if (A.stock === false) M.fill(0, (17 + i) * 12, (18 + i) * 12); else S(17 + i, A.hand, kreuz(z, y), y, z); }
     if (o.gross && o.gross !== 1) for (let i = 0; i < KN; i++) for (let j = 0; j < 3; j++) { const q = i * 12 + j * 4; M[q] *= o.gross; M[q + 1] *= o.gross; M[q + 2] *= o.gross; M[q + 3] = o.p[j] + (M[q + 3] - o.p[j]) * o.gross; }
-    this.figuren.push({M, f: k.f ??= farben(k), klein: !!o.klein, eigen: !!o.eigen, m: J.huefte, bieg: o.bieg ?? 0, staub: o.staub ?? .3});
+    this.figuren.push({M, f: k.f ??= farben(k), klein: !!o.klein, eigen: !!o.eigen, m: J.huefte, bieg: o.bieg ?? 0, staub: o.staub ?? .3}); if (o.helm) { const q = this.figuren.at(-1).ohne = M.slice(), h = add(J.huefte, J.rumpf, .42); q.fill(0, 24, 36); for (let j = 0; j < 3; j++) q[27 + j * 4] = h[j]; }
   },
   // z: {p, f Skirichtung, n Schneenormale, neig, tief, quer, luft 0..1, griff, hocke, stock, schub, zeit, oben}
   skifahrer(z, k = BERG.GEWAND, o = {}) {
@@ -125,11 +125,12 @@ Object.assign(Berg.prototype, {
     const hk = z.hocke ?? 0, stock = z.stock ?? 0, tr = z.arme ?? 0;
     for (const [i, s] of [-1, 1].entries()) {
       const sch = add(add(brust, rr, s * .195), rumpf, .085); let hand = add(add(add(sch, vorn, .4), rechts, s * (.17 - .1 * hk)), up, -.24 + .16 * hk);
+      if (z.helm) hand = add(add(add(hand, vorn, .16), up, .17), rechts, s * .09);
       if (z.schub) hand = add(add(hand, vorn, -.3 * (.5 + .5 * S(t * 5.2 * 2))), up, -.12 * (.5 + .5 * S(t * 5.2 * 2))); if (hk > .02) hand = misch(hand, add(add(add(kopfM, vorn, .24), rechts, s * .085), up, -.14), hk); if (stock * s > 0) hand = add(add(hand, vorn, .16 * Math.abs(stock)), up, .1 * Math.abs(stock)); hand = add(hand, up, neig * s * -.14);
       if (hang) hand = misch(hand, add(add(sch, rechts, s * (.42 + .05 * S(t * 7 + i))), up, .02 + .2 * tr + .06 * S(t * 6 + i * 2)), hang * (1 - hk) * .85); if (z.griff && i === 1) { const [b, x, l] = [[1, .1, .24], [0, .02, .34], [0, .05, -.26], [1, .02, .66], [1, .03, -.62]][z.grab ?? 0], u = fuss[b]; hand = misch(hand, add(add(u.m, u.X, x), u.Z, l), z.griff); } if (tr && !hang) hand = misch(hand, add(add(sch, rechts, s * .3), up, .5), tr);
       const d = Math.hypot(...sub(hand, sch)), arm = z.griff && i === 1 ? .66 : .575; if (d > arm) hand = add(sch, norm(sub(hand, sch)), arm); const pol = add(add(mal(up, -1), rechts, s * .75), vorn, -.35);
       const unten = norm(add(add(mal(up, -.8 + hk * .62), vorn, -.62 - hk * .5 + Math.max(0, stock * s) * 1.25 - (z.schub ? .3 : 0)), rechts, s * (.12 + hang * .2 - hk * .06))); J.arm.push({sch, elb: gelenk(sch, hand, .3, .285, pol), hand, pol, unten}); }
-    this.figurDazu(J, k, {p, bieg: -.028 * Math.min(1, Math.abs(neig)) * (1 - hang) + .02 * hang, eigen: k === BERG.GEWAND, staub: z.staub, ...o}); return {huefte, kopf: kopfM, brust};
+    this.figurDazu(J, k, {p, bieg: -.028 * Math.min(1, Math.abs(neig)) * (1 - hang) + .02 * hang, eigen: k === BERG.GEWAND, staub: z.staub, helm: z.helm, ...o}); return {huefte, kopf: kopfM, brust};
   },
   // Sturz: der Körper purzelt, die Ski liegen getrennt
   purzler(p, w, wild, k = BERG.GEWAND, t = 0) {
@@ -149,7 +150,7 @@ Object.assign(Berg.prototype, {
     if (d < 120) { for (const s of [-1, 1]) this.glied(T(s * .2, -gr * .8, y0 + 2.4), T(s * .2, -gr * .8, H + 1), .025, 0xaab0b6); for (let y = y0 + 2.5; y < H + .8; y += .42) this.glied(T(-.2, -gr * .8, y), T(.2, -gr * .8, y), .015, 0xaab0b6); this.glied(T(-l.seit, .9, H + 1), T(l.seit, .9, H + 1), .03, 0xaab0b6); }
     if (l.art !== "g" || W.rand(q[0], q[1]) > -12) { const m = T(0, 0, y0 - .2); this.glied(m, [m[0], y0 + 2.05, m[2]], gr * .5 + .34, 0xe2571c); this.glied([m[0], y0 + 1.5, m[2]], [m[0], y0 + 1.75, m[2]], gr * .5 + .345, 0xf0f2f4); } } },
   loserSki(p, f, u, k = BERG.GEWAND) { this.figurAn(); const M = new Float32Array(KN * 12), X = kreuz(f, u); this.setzeKnochen(M, 15, p, X, u, f); this.figuren.push({M, f: k.f ??= farben(k), klein: false, eigen: false, m: p, bieg: 0, staub: 1}); },
-  figurZeichnen(tiefe, wahl) { const gl = this.gl, P = tiefe ? "figurT" : "figur"; let da = false; for (const q of this.figuren) { if (!wahl(q)) continue; const e = {uKn: q.M, uBieg: q.bieg, uKl: q.f, uEigen: q.eigen ? 1 : 0, uStaubig: q.staub}; if (!da) { this.nimm(P, tiefe ? {...tiefe, ...e} : e); da = true; } else { const u = this.prog[P].u; gl.uniform4fv(u.uKn[0], q.M); if (u.uBieg) gl.uniform1f(u.uBieg[0], q.bieg); if (u.uKl) gl.uniform3fv(u.uKl[0], q.f); if (u.uEigen) gl.uniform1f(u.uEigen[0], e.uEigen); if (u.uStaubig) gl.uniform1f(u.uStaubig[0], q.staub); } const V = this.figV[q.klein ? 1 : 0]; gl.bindVertexArray(V.v); gl.drawElements(gl.TRIANGLES, V.n, gl.UNSIGNED_SHORT, 0); } },
+  figurZeichnen(tiefe, wahl) { const gl = this.gl, P = tiefe ? "figurT" : "figur"; let da = false; for (const q of this.figuren) { if (!wahl(q)) continue; const M = tiefe ? q.M : q.ohne ?? q.M, e = {uKn: M, uBieg: q.bieg, uKl: q.f, uEigen: q.eigen ? 1 : 0, uStaubig: q.staub}; if (!da) { this.nimm(P, tiefe ? {...tiefe, ...e} : e); da = true; } else { const u = this.prog[P].u; gl.uniform4fv(u.uKn[0], M); if (u.uBieg) gl.uniform1f(u.uBieg[0], q.bieg); if (u.uKl) gl.uniform3fv(u.uKl[0], q.f); if (u.uEigen) gl.uniform1f(u.uEigen[0], e.uEigen); if (u.uStaubig) gl.uniform1f(u.uStaubig[0], q.staub); } const V = this.figV[q.klein ? 1 : 0]; gl.bindVertexArray(V.v); gl.drawElements(gl.TRIANGLES, V.n, gl.UNSIGNED_SHORT, 0); } },
   // Beide Schattenkarten zeichnen, vor dem eigentlichen Bild
   schattenKarten() {
     this.figurAn(); this.haeuserNah(); const gl = this.gl, L = this.u.uLichtR, r = norm(kreuz(L, Math.abs(L[1]) > .98 ? [1, 0, 0] : [0, 1, 0])), u = kreuz(r, L), v = mal(L, -1), nacht = this.u.uLichtF[1] < .06 || L[1] < .02;
