@@ -97,7 +97,7 @@ class Spiel {
   }
   wetter() {
     const w = this.tag.wetter(this.t, 6), art = this.ein.wetter; w.ms = this.ms0 + this.t * 36e5; w.ich = false; w.lift = 1; w.garage = false; w.raupen = false; w.voll = klemm(w.voll, .25, .8); w.figuren = klemm(w.figuren, 60, 260); w.auf = 1; w.rauch = Math.max(w.rauch, .4);
-    if (art !== "echt") { w.schneit = art === "schnee" ? .75 : 0; w.flocken = art === "schnee" ? 3400 : 0; w.wolken = art === "schnee" ? 88 : art === "traum" ? 8 : 25; w.nassRegen = false; w.wind = art === "schnee" ? 5 : 1.5; w.boe = w.wind * 1.7; w.neu = art === "abend" ? 12 : 36; w.baum = art === "abend" ? .5 : .95; w.spur = art === "traum" ? .1 : .3; w.temp = -7; w.cm = art === "schnee" ? 2 : 0; w.grenze = 900; w.voegel = art !== "schnee"; if (art === "abend") w.ms = this.tag.ms0 + (this.tag.unter - .55) * 36e5; }
+    if (art !== "echt") { w.schneit = art === "schnee" ? .75 : 0; w.flocken = art === "schnee" ? 3400 : 0; w.wolken = art === "schnee" ? 88 : art === "traum" ? 8 : 25; w.nassRegen = false; w.wind = art === "schnee" ? 5 : 1.5; w.boe = w.wind * 1.7; w.neu = art === "abend" ? 12 : 36; w.baum = art === "abend" ? .5 : .95; w.spur = art === "traum" ? .1 : .3; w.temp = -7; w.cm = art === "schnee" ? 2 : 0; w.grenze = art === "abend" ? 900 : 350; w.voegel = art !== "schnee"; if (art === "abend") w.ms = this.tag.ms0 + (this.tag.unter - .55) * 36e5; }
     return w;
   }
 
