@@ -306,6 +306,7 @@ class Berg {
     this.nimm("ferne"); gl.bindVertexArray(this.fernNetz.vao); gl.drawElements(gl.TRIANGLES, this.fernNetz.n, gl.UNSIGNED_INT, 0);
     if (this.hangS) this.hangZeichnen();
     this.nimm(this.spiel ? "baumS" : "baum"); gl.bindVertexArray(this.baumVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.baumPuffer); for (const [i, d] of da) { const [s, n] = this.baumFeld[i]; const m = Math.round(n * (d < 3000 ? 1 : d < 4600 ? .8 : .45)); if (!m) continue; gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 12, s * 12); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.baumN, m); }
+    if (this.spiel) this.waldZeichnen();
     this.nimm("ding", w.abend ? {uAmbient: this.u.uAmbient.map((x, i) => x * 3 + [.2, .15, .1][i])} : {}); for (const D of Object.values(this.dinge)) if (D.z) { gl.bindVertexArray(D.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, D.n, D.z); }
     if (this.spiel) { this.zeichneSpur(); this.figurZeichnen(null, () => true); } this.zeichneTeile?.(w);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); this.nimm("strich"); gl.bindVertexArray(this.strichVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.strichN); gl.disable(gl.BLEND); this.zeichneBand?.();

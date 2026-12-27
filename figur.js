@@ -43,7 +43,7 @@ void main(){vec3 n=normalize(vN),v=normalize(uAug-vP);if(dot(n,v)<-.15)n=-n;floa
   // Gewebe und feine Knitter
   if(stoff>0.&&D<12.){float k=smoothstep(12.,4.,D);vec3 g=vR*34.;float e=.35,h0=r3(g)+.5*r3(g*2.3);vec3 b=vec3(r3(g+vec3(e,0,0))+.5*r3((g+vec3(e,0,0))*2.3),r3(g+vec3(0,e,0))+.5*r3((g+vec3(0,e,0))*2.3),r3(g+vec3(0,0,e))+.5*r3((g+vec3(0,0,e))*2.3))-h0;n=normalize(n-b*.42*k*stoff);a*=.93+.12*h0*k;}
   // Schnee, der hängen bleibt
-  float sn=uStaubig*smoothstep(.75,.05,vB>=9&&vB<17?(vM==2?vR.y-.15:vM==10?.1+abs(vR.z)*.3:vR.y+.05):1.)*smoothstep(.1,.75,n.y+.45*r3(vP*0.+vR*60.)+(vM==2?.35:0.));a=mix(a,vec3(.86,.89,.93),clamp(sn,0.,1.)*.9);rauh=mix(rauh,.9,sn);
+  float sk=vB>=9&&vB<17?(vM==2?(vR.y-.2)*1.7:vM==10?.15+abs(vR.z)*.45:vR.y*1.5+.12):1.,sg=r3(vR*330.)*.5+r3(vR*120.)*.3+r3(vR*23.)*.2,sn=smoothstep(.42,.95,sg*.62+uStaubig*(.75-sk*1.15)+n.y*.1)*(vM==2?.75:1.);a=mix(a,vec3(.86,.89,.93),clamp(sn,0.,1.)*.9);rauh=mix(rauh,.9,sn);
   float ber=texture(uSchatten,(vP.xz+3584.)/7168.).r*mix(.16,1.,wolkenschatten(vP)),nl=dot(n,uLichtR),sch=ber*karte2(vP+n*.1+uLichtR*.35);if(uEigen>.5)sch*=karte1(vP+normalize(vN)*.012+uLichtR*.006);
   vec3 wrap=stoff>0.?vec3(max(nl*.92+.08,0.)):vM==5?max(vec3(nl)+vec3(.28,.12,.07),0.)/1.2:vec3(max(nl,0.));
   vec3 boden=(uLichtF*max(uLichtR.y,0.)*.62*ber+uAmbient*.62)*.8,l=uLichtF*wrap*sch+(uAmbient*(.55+.45*n.y)+boden*(.5-.5*n.y))*(.25+.75*vO)*mix(.55,1.,vO);
