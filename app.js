@@ -176,7 +176,7 @@ function abendAuf(k) {
 // Skitag in 3D: wird erst beim Antippen geladen
 const skript = u => new Promise((ja, nein) => { const s = document.createElement("script"); s.src = u; s.onload = ja; s.onerror = () => { s.remove(); nein(new Error(u)); }; document.head.append(s); }); let filmDa = null;
 const ladeBerg = () => (filmDa ??= (async () => { for (const u of ["berg-licht.js", "berg.js", "leben.js", "zeigen.js", "tagesfilm.js"]) await skript(u); })()).catch(x => { filmDa = null; throw x; });
-let spielDa = null; const ladeSpiel = () => (spielDa ??= (async () => { await ladeBerg(); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "spiel.css"; await new Promise((r, x) => { l.onload = r; l.onerror = x; document.head.append(l); }); await skript("fahren.js"); await skript("spiel.js"); })()).catch(x => { spielDa = null; throw x; });
+let spielDa = null; const ladeSpiel = () => (spielDa ??= (async () => { await ladeBerg(); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "spiel.css"; await new Promise((r, x) => { l.onload = r; l.onerror = x; document.head.append(l); }); await skript("fahren.js"); await skript("figur.js"); await skript("spiel.js"); })()).catch(x => { spielDa = null; throw x; });
 let hangDa = null; const ladeHang = () => (hangDa ??= skript("hang.js")).catch(x => { hangDa = null; throw x; });
 // Schneemenge je Stunde so strecken, dass sie zur korrigierten Tagessumme passt
 const schneeMal = (g, n) => { const m = Math.min(TAGE - 1, n + 1), s = stand.stunden[g].slice(m * 24 - 16, m * 24 + 8).reduce((a, x) => a + x.cm, 0), w = wert(GEBIETE[g].schnee, "schnee", m); return s > .5 && w ? w.wert / s : 1; };

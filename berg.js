@@ -93,7 +93,7 @@ class Berg {
   nimm(name, extra = {}) {
     const gl = this.gl, {p, u} = this.prog[name]; gl.useProgram(p); let t = 0;
     for (const [n, [o, art]] of Object.entries(u)) { const w = extra[n] ?? this.u[n]; if (w === undefined) throw new Error(name + " braucht " + n);
-      if (art === gl.SAMPLER_2D || art === gl.SAMPLER_3D) { gl.activeTexture(gl.TEXTURE0 + t); gl.bindTexture(art === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D, w); gl.uniform1i(o, t++); }
+      if (art === gl.SAMPLER_2D || art === gl.SAMPLER_3D || art === gl.SAMPLER_2D_SHADOW) { gl.activeTexture(gl.TEXTURE0 + t); gl.bindTexture(art === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D, w); gl.uniform1i(o, t++); }
       else if (art === gl.FLOAT) gl.uniform1f(o, w); else if (art === gl.INT) gl.uniform1i(o, w); else if (art === gl.FLOAT_VEC2) gl.uniform2fv(o, w); else if (art === gl.FLOAT_VEC3) gl.uniform3fv(o, w); else if (art === gl.FLOAT_VEC4) gl.uniform4fv(o, w); else gl.uniformMatrix4fv(o, false, w); }
   }
   tex(intern, w, h, format, typ, daten, {linear = true, mip = false, rand = "CLAMP_TO_EDGE"} = {}) {
@@ -228,7 +228,7 @@ class Berg {
 
   bewege(dt, w) {
     const D = this.dinge, a = this.auge, r = {}, sch = Math.min(dt, .1), blick = this.vor, nahe = (x, y, z) => { const d = Math.hypot(x - a[0], y - a[1], z - a[2]); return (x - a[0]) * blick[0] + (y - a[1]) * blick[1] + (z - a[2]) * blick[2] < -60 ? -1 : d; };
-    for (const k in D) if (k !== "haus" && k !== "station") D[k].z = 0; this.sN = 0; for (const k in this.stk ?? {}) this.stk[k].z = 0; if (this.hangS) this.hangTakt(sch); const gross = (d, m) => klemm(d / 150, 1, m), mitN = this.art === "mit" && !this.fest;
+    for (const k in D) if (k !== "haus" && k !== "station") D[k].z = 0; this.sN = 0; if (this.figuren) this.figuren.length = 0; for (const k in this.stk ?? {}) this.stk[k].z = 0; if (this.hangS) this.hangTakt(sch); const gross = (d, m) => klemm(d / 150, 1, m), mitN = this.art === "mit" && !this.fest;
     // Lifte
     const tempo = w.lift * (mitN ? 1 : 2.2);
     for (const [ln, l] of this.lift.entries()) { l.lauf += l.v * tempo * (l.turbo ?? 1) * sch; const n = Math.floor(l.lang / l.abst); if (w.garage && l.art !== "t") continue;
@@ -297,6 +297,7 @@ class Berg {
     Object.assign(this.u, {uVP: VP, uR: r, uU: u, uV: v, uTan: [tx, hf], uNF: nf, uBild: [this.b, this.hh], uTiefe: this.zt[1], uWolk: this.zt[2], uBild1: this.zt[0]});
     gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); const lr = this.u.uLichtR, sa = this.schattenAlt; gl.bindVertexArray(this.leer);
     if (!sa || Math.abs(sa[0] - lr[0]) + Math.abs(sa[1] - lr[1]) + Math.abs(sa[2] - lr[2]) > .0035) { this.schattenAlt = lr.slice(); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sF); gl.viewport(0, 0, 768, 768); this.nimm("schatten"); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (this.spiel) this.schattenKarten();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.b, this.hh); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // Sichtbare Kacheln
     const sicht1 = (x, z, q, y0, y1) => { const e = [0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const X = x + (i & 1) * q, Y = i & 2 ? y1 : y0, Z = z + (i >> 2) * q, cx = VP[0] * X + VP[4] * Y + VP[8] * Z + VP[12], cy = VP[1] * X + VP[5] * Y + VP[9] * Z + VP[13], cw = VP[3] * X + VP[7] * Y + VP[11] * Z + VP[15]; if (cx < -cw) e[0]++; if (cx > cw) e[1]++; if (cy < -cw) e[2]++; if (cy > cw) e[3]++; if (cw < 0) e[4]++; } return !e.includes(8); };
@@ -306,7 +307,7 @@ class Berg {
     if (this.hangS) this.hangZeichnen();
     this.nimm(this.spiel ? "baumS" : "baum"); gl.bindVertexArray(this.baumVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.baumPuffer); for (const [i, d] of da) { const [s, n] = this.baumFeld[i]; const m = Math.round(n * (d < 3000 ? 1 : d < 4600 ? .8 : .45)); if (!m) continue; gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 12, s * 12); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.baumN, m); }
     this.nimm("ding", w.abend ? {uAmbient: this.u.uAmbient.map((x, i) => x * 3 + [.2, .15, .1][i])} : {}); for (const D of Object.values(this.dinge)) if (D.z) { gl.bindVertexArray(D.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, D.n, D.z); }
-    this.spiel && this.zeichneSpur(); this.zeichneTeile?.(w);
+    if (this.spiel) { this.zeichneSpur(); this.figurZeichnen(null, () => true); } this.zeichneTeile?.(w);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); this.nimm("strich"); gl.bindVertexArray(this.strichVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.strichN); gl.disable(gl.BLEND); this.zeichneBand?.();
     this.nimm("himmel"); gl.bindVertexArray(this.leer); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (this.sN) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.nimm("staub"); gl.bindVertexArray(this.staubFeld); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sN); gl.depthMask(true); gl.disable(gl.BLEND); }
