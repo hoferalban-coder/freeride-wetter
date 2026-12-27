@@ -123,7 +123,8 @@ class Spiel {
     const e = this.e, t = this.taste; let lx = (t.r ? 1 : 0) - (t.l ? 1 : 0), h = t.h ? 1 : 0, b = t.b ? 1 : 0, s = !!t.s, g = !!t.g, sofort = false; const seiten = new Set();
     for (const f of Object.values(this.finger)) { if (f.art === "stick") { const x = (f.x - f.x0) / 58, y = (f.y - f.y0) / 58; lx = klemm(Math.sign(x) * Math.max(0, Math.abs(x) - .1) * 1.12, -1, 1); if (y < -.45 && Math.abs(y) > Math.abs(x) * .8) h = klemm((-y - .45) / .4, 0, 1); if (y > .4) b = klemm((y - .4) / .5, 0, 1); sofort = true; } else if (f.art === "seite") seiten.add(f.s); else if (f.art === "sprung") s = true; } if (seiten.size === 2) b = 1; else if (seiten.size) lx = [...seiten][0]; if (this.ein.steuer === "neigen" && this.neigung !== undefined && !lx) { lx = Math.abs(this.neigung) < .08 ? 0 : this.neigung; sofort = true; }
     const p = navigator.getGamepads?.()[0]; if (p) { const x = p.axes[0], y = p.axes[1], kn = i => p.buttons[i]?.pressed; if (Math.abs(x) > .14) { lx = x; sofort = true; } if (y < -.5 || kn(7)) h = 1; if (y > .5 || kn(6)) b = 1; if (kn(0)) s = true; if (kn(2) || kn(5)) g = true; if (kn(3) && !this.pY) this.kameraWechsel(); if (kn(9) && !this.pS) this.zurueck(); if (kn(1) && !this.pB && !this.q(".stipp").hidden) this.tipp(); this.pY = kn(3); this.pS = kn(9); this.pB = kn(1); }
-    e.lenk += (lx - e.lenk) * (sofort ? .5 : lx ? .1 : .22); if (Math.abs(e.lenk) < .01) e.lenk = 0; e.hock = h; e.brems = b; e.sprung = s; e.griff = g || s && !this.f.boden && this.f.luft > .2; return e;
+    e.lenk += (lx - e.lenk) * (sofort ? .5 : lx ? .1 : .22); if (Math.abs(e.lenk) < .01) e.lenk = 0; const auf = this.f?.boden && !this.fahrt && this.f.sturz <= 0 && this.f.tempo < 3.4 && this.f.richtung()[1] > .07; this.bergauf = auf; if (auf && s && !b) { h = 1; s = false; } // Bergauf: Sprungknopf halten heißt hochsteigen
+    e.hock = h; e.brems = b; e.sprung = s; e.griff = g || s && !this.f.boden && this.f.luft > .2; return e;
   }
 
   // Ablauf ----------------------------------------------------------------------------------------------
@@ -189,6 +190,7 @@ class Spiel {
 
   // Lifte: hinfahren, einsteigen, tippen macht schneller ------------------------------------------------------
   naehe() {
+    if (this.bergauf && this.f.tempo < 2.4 && !(this.e.hock > .3) && performance.now() > (this.steigT ?? 0)) { this.steigT = performance.now() + 9000; this.sag(this.mitTaste ? "Bergauf: Leertaste halten zum Hochsteigen" : "Bergauf: Sprungknopf halten zum Hochsteigen"); }
     const f = this.f, k = this.q(".stipp"); let n = null, text = ""; if (!this.lauf1 && f.sturz <= 0) { for (const [i, l] of this.b.lift.entries()) { const p = l.p[0], d = Math.hypot(p[0] - f.p[0], p[2] - f.p[2]); if (d < 24 && (!n || d < n.d)) n = {d, lift: i}; } if (n) text = `${this.b.lift[n.lift].name}: einsteigen`; else if (f.tempo < 9) for (const a of this.aufg) { const d = Math.hypot(a.x - f.p[0], a.z - f.p[2]); if (d < 11 && (!n || d < n.d)) { n = {d, a}; text = `${this.artName(a)} starten`; } } }
     this.nah = n; if (k.hidden !== !n) k.hidden = !n; if (n && k.textContent !== text) k.textContent = text; const P = this.pass[this.g] ??= []; this.paesse.forEach((q, i) => { if (!P.includes(i) && Math.hypot(q[0] - f.p[0], q[1] - f.p[2]) < 3.2 && Math.abs(this.welt.h(...q) - f.p[1]) < 6) { P.push(i); this.merke(); [784, 988, 1319].forEach((x, j) => this.ton?.ton(x, .15, j * .08, .35)); this.trick("Skipass gefunden", `${P.length} von ${this.paesse.length}`); } });
   }

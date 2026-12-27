@@ -132,11 +132,11 @@ class Fahrer {
       // Im Flachen anschieben
       const vs = e.hock > .4 ? 7.6 : 5.6; if (v0 < vs && e.brems < .2 && gf < .9 && gf > -2.6) { const a = 3 * (1 - v0 / (vs + .2)) + Math.max(0, -gf) * .7; for (let i = 0; i < 3; i++) v[i] += f[i] * a * dt; this.schub = Math.min(1, this.schub + dt * 4); } else this.schub = Math.max(0, this.schub - dt * 3);
       // Bergauf im Grätenschritt: nach vorne drücken. Rückwärts wegrutschen gibt es nicht, die Kanten halten
-      const vl = v[0] * f[0] + v[1] * f[1] + v[2] * f[2], steig = e.hock > .3 && gf < -.8 && hang < 1.4; if (gf < -.3 && vl < (steig ? 1.7 : 0)) { const a = ((steig ? 1.7 : 0) - vl) * Math.min(1, dt * 9); for (let i = 0; i < 3; i++) v[i] += f[i] * a; if (steig) this.schub = Math.min(1, this.schub + dt * 7); }
+      const vl = v[0] * f[0] + v[1] * f[1] + v[2] * f[2], steig = e.hock > .3 && gf < -.8 && hang < 2; if (gf < -.3 && vl < (steig ? 3.2 : 0)) { const a = ((steig ? 3.2 : 0) - vl) * Math.min(1, dt * 9); for (let i = 0; i < 3; i++) v[i] += f[i] * a; if (steig) this.schub = Math.min(1, this.schub + dt * 7); }
       if (e.brems > .5 && v0 < .7) { v[0] = v[1] = v[2] = 0; this.steht = true; this.melde("steht"); return; }
       // Haltung
       const ziel = klemm(Math.atan2(vf * om, G * 1.05), -1.08, 1.08); this.neig += (ziel - this.neig) * (1 - Math.exp(-dt * 9)); const qz = e.brems > .15 ? (Math.abs(this.neig) > .05 ? Math.sign(this.neig) : this.querS ?? 1) * 1.2 * e.brems * glatt(.6, 3, v0) : klemm(this.rutsch * .07, 0, .5) * Math.sign(om); if (Math.abs(this.neig) > .1) this.querS = Math.sign(this.neig); this.quer += (qz - this.quer) * (1 - Math.exp(-dt * 7));
-      if (e.sprung) this.lade = Math.min(1, this.lade + dt / .55); const tz = e.sprung ? .55 + .4 * this.lade : Math.max(.2 + Math.abs(this.neig) * .45, hocke * .95, e.brems * .55) + (s.piste < .5 ? .06 : 0); this.tief += (tz - this.tief) * (1 - Math.exp(-dt * 9));
+      if (e.sprung) this.lade = Math.min(1, this.lade + dt / .55); const tz = e.sprung ? .55 + .4 * this.lade : Math.max(.2 + Math.abs(this.neig) * .45, hocke * (steig ? .3 : .95), e.brems * .55) + (s.piste < .5 ? .06 : 0); this.tief += (tz - this.tief) * (1 - Math.exp(-dt * 9));
       if (this.dreh) { this.dreht += dt; if (this.dreht > 7 || e.brems > .5) { this.dreh -= Math.sign(this.dreh) * Math.min(Math.abs(this.dreh), dt * 5); } }
       // Bewegen. Beine schlucken kleine Wellen, bei Kanten und Schanzen geht es in die Luft
       const altVy = v[1]; p[0] += v[0] * dt; p[2] += v[2] * dt; const y1 = p[1] + v[1] * dt, h = W0.h(p[0], p[2]); this.weg += v0 * dt; let ab2 = false;
