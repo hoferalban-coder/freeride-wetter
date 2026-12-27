@@ -16,7 +16,7 @@ void main(){float h=aB.z,z=fract(aB.x*.137+aB.y*.291),w=z*37.7,c=cos(w),s=sin(w)
 in vec3 vP,vN,vR;in vec4 vU;in float vS,vM;out vec4 o;uniform sampler2D uAst;uniform vec3 uIch;
 void main(){float D=distance(vP,uAug),di=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(di<smoothstep(${NAH0}.,${NAH1}.,D))discard;
   // Zweige zwischen Kamera und Fahrer lösen sich auf
-  vec3 e=uIch-uAug;float L=length(e),k=clamp(dot(vP-uAug,e)/(L*L),0.,1.),q=length(vP-uAug-e*k);if(k<.93&&di>smoothstep(.5,1.7,q))discard;
+  vec3 e=uIch-uAug;float L=length(e),k=clamp(dot(vP-uAug,e)/(L*L),0.,1.),q=length(vP-uAug-e*k);if(k<.93&&di>smoothstep(.7,2.4,q))discard;if(L>2.5&&di>smoothstep(.62,.95,dot(vP-uAug,e)/(L*L)))discard;
   float dek=1.;vec3 v=normalize(uAug-vP),n,a;float ao=vU.z,sn=0.,du=0.;
   if(vU.x<-.5){n=normalize(vN);a=vec3(.07,.05,.038)*(.6+.8*rau(vec2(atan(n.z,n.x)*5.,vP.y*7.)));a=mix(a,vec3(.8,.85,.9),smoothstep(.55,.8,rau(vec2(vP.y*3.,2.))+dot(n.xz,vec2(.3,.2)))*vM*.7);}
   else{vec4 t=texture(uAst,vU.xy);vec2 gr=vU.xy*1024.;float l=max(0.,.5*log2(max(dot(dFdx(gr),dFdx(gr)),dot(dFdy(gr),dFdy(gr)))));
