@@ -122,7 +122,7 @@ Object.assign(Berg.prototype, {
   },
   // z: {p, f Skirichtung, n Schneenormale, neig, tief, quer, luft 0..1, griff, hocke, stock, schub, zeit, oben}
   skifahrer(z, k = BERG.GEWAND, o = {}) {
-    const {p, n, zeit: t} = z, f = z.f, S = Math.sin, tief = klemm(z.tief, 0, 1), neig = z.neig, qa = z.quer ?? 0, hang = z.luft ?? 0, J = {bein: [], arm: [], ski: []};
+    const {p, n, zeit: t} = z, fn = z.f[0] * n[0] + z.f[1] * n[1] + z.f[2] * n[2], f = z.luft ? z.f : norm(add(z.f, n, -fn)), S = Math.sin, tief = klemm(z.tief, 0, 1), neig = z.neig, qa = z.quer ?? 0, hang = z.luft ?? 0, J = {bein: [], arm: [], ski: []};
     // Ski: quer beim Bremsen, aufgekantet in der Kurve
     const sf = drehUm(f, n, -qa), sr = kreuz(sf, n), auf = n, breit = .125 + .07 * Math.abs(neig) + (z.schub ?? 0) * .05, schieb = z.schub ? S(t * 5.2) * z.schub : 0, kant = klemm(neig * 1.02 + (Math.abs(qa) > .5 ? Math.sign(qa) * .35 : 0), -1.1, 1.1), fuss = [], voraus = -Math.sign(neig) * Math.abs(neig) * .12;
     for (const s of [-1, 1]) { const X = drehUm(sr, sf, kant), Y = kreuz(X, sf), y0 = Math.abs(S(kant)) * .055 + (hang ? (z.kreuz ?? 0) * s * .1 : 0); let m = add(add(add(p, sr, s * breit), sf, s * voraus), auf, y0 + .02), Z = sf; if (schieb) { Z = drehUm(sf, n, -s * .32 * z.schub); m = add(add(m, sr, s * Math.max(0, s * schieb) * .16), sf, -Math.max(0, s * schieb) * .25); m = add(m, auf, Math.max(0, -s * schieb) * .06); }
