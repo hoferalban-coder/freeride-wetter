@@ -321,7 +321,7 @@ class Berg {
     if (this.spiel) { this.zeichneSpur(); this.figurZeichnen(null, () => true); } this.zeichneTeile?.(w);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); this.nimm("strich"); gl.bindVertexArray(this.strichVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.strichN); gl.disable(gl.BLEND); this.zeichneBand?.();
     this.nimm("himmel"); gl.bindVertexArray(this.leer); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (this.sN) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.nimm("staub"); gl.bindVertexArray(this.staubFeld); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sN); gl.depthMask(true); gl.disable(gl.BLEND); }
+    if (this.sN) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.nimm(this.spiel ? "staubS" : "staub"); gl.bindVertexArray(this.staubFeld); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sN); gl.depthMask(true); gl.disable(gl.BLEND); }
     if (this.mF) this.glattLoesen();
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.leer); gl.bindFramebuffer(gl.FRAMEBUFFER, this.wf); gl.viewport(0, 0, this.wb, this.wh); if (this.u.uWolken > 0) { this.nimm("wolken", {uSchritte: this.fein > .8 ? 34 : 24}); gl.drawArrays(gl.TRIANGLES, 0, 3); } else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.b, this.hh); const so = this.u.uSonne, ps = this.punktBild(this.auge.map((x, i) => x + so[i] * 40000)); this.blende = Math.max(0, (this.blende ?? 0) - dt * 1.6);

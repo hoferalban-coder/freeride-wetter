@@ -253,9 +253,9 @@ Object.assign(Berg.prototype, {
   zeichneSpur() { if (!this.spurN) return; const gl = this.gl; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.nimm("spur"); gl.bindVertexArray(this.spurV); gl.drawArrays(gl.TRIANGLES, 0, this.spurN); gl.depthMask(true); gl.disable(gl.BLEND); }
 });
 // vU: -1 bis 1 quer, Stärke, Richtung nach rechts. Die Rinne ist auf einer Seite hell, auf der anderen dunkel
-BERG.P.spur = [vs(`layout(location=0) in vec3 aP;layout(location=1) in vec4 aU;uniform mat4 uVP;out vec3 vP;out vec4 vU;void main(){vP=aP;vU=aU;gl_Position=uVP*vec4(aP,1.);gl_Position.z-=.0035*gl_Position.w*min(1.,30./gl_Position.w);}`), kopf + wolk + `in vec3 vP;in vec4 vU;out vec4 o;uniform sampler2D uSchatten,uNorm;
-void main(){vec2 u=(vP.xz+3584.)/7168.;vec3 n0=normalize(texture(uNorm,u).xyz*2.-1.);float D=distance(vP,uAug),r=vU.x,rand=smoothstep(1.,.78,abs(r));vec3 s=vec3(vU.z,0.,vU.w);float tl=-r*1.15*smoothstep(1.,.55,abs(r))-sign(r)*smoothstep(.45,.95,abs(r))*.5;
-  vec3 n=normalize(n0+s*tl*(.35+.65*vU.y)+(rau(vP.xz*9.)-.5)*.16);float sch=texture(uSchatten,u).r*wolkenschatten(vP);vec3 l=uLichtF*max(dot(n,uLichtR),0.)*sch+uAmbient*(.62+.38*n.y)*(1.05-.3*vU.y*smoothstep(.9,.2,abs(r)));l+=(uLichtF*.055+uAmbient*.12)*max(uLichtR.y+.1,0.);
+BERG.P.spur = [vs(`layout(location=0) in vec3 aP;layout(location=1) in vec4 aU;uniform mat4 uVP;out vec3 vP;out vec4 vU;void main(){vP=aP;vU=aU;gl_Position=uVP*vec4(aP,1.);gl_Position.z-=.0035*gl_Position.w*min(1.,30./gl_Position.w);}`), kopf + wolk + `in vec3 vP;in vec4 vU;out vec4 o;uniform sampler2D uSchatten,uNorm,uMaske;
+void main(){vec2 u=(vP.xz+3584.)/7168.;float ao=texture(uMaske,u).b;ao=mix(ao*ao*.75+.25*ao,1.,.3);vec3 n0=normalize(texture(uNorm,u).xyz*2.-1.);float D=distance(vP,uAug),r=vU.x,rand=smoothstep(1.,.78,abs(r));vec3 s=vec3(vU.z,0.,vU.w);float tl=-r*1.15*smoothstep(1.,.55,abs(r))-sign(r)*smoothstep(.45,.95,abs(r))*.5;
+  vec3 n=normalize(n0+s*tl*(.35+.65*vU.y)+(rau(vP.xz*9.)-.5)*.16);float sch=texture(uSchatten,u).r*wolkenschatten(vP);vec3 l=uLichtF*max(dot(n,uLichtR),0.)*sch+uAmbient*ao*(.62+.38*n.y)*(1.05-.3*vU.y*smoothstep(.9,.2,abs(r)));l+=(uLichtF*.055+uAmbient*.12)*max(uLichtR.y+.1,0.);
   o=vec4(aus(dunst(mix(vec3(.86,.9,.95),vec3(.6,.69,.82),smoothstep(.85,.15,abs(r))*(.35+.5*vU.y))*l,vP)),rand*(.35+.6*vU.y)*smoothstep(420.,120.,D));}`];
 // Gelände fürs Spiel: Boden und Bäume mit der feinen Oberfläche
 { const [v, f] = BERG.P.boden, tausch = (s, a, b) => { if (!s.includes(a)) throw new Error("Spielboden: " + a.slice(0, 40)); return s.replace(a, b); };
@@ -281,8 +281,13 @@ void main(){vec2 u=(vP.xz+3584.)/7168.;vec3 n0=normalize(texture(uNorm,u).xyz*2.
   F = tausch(F, "vec4 sh=texture(uSchatten,u);", "vec2 su=u+(vec2(rau(q*.11),rau(q*.11+37.))-.5)*9./7168.;const float sr=5./7168.;vec4 sh=(texture(uSchatten,su+vec2(sr,sr*.4))+texture(uSchatten,su+vec2(-sr*.4,sr))+texture(uSchatten,su-vec2(sr,sr*.4))+texture(uSchatten,su+vec2(sr*.4,-sr)))*.25;");
   // Unter der Schneegrenze: Gras mit Schneeresten statt einer grauen Fläche
   F = tausch(F, "  vec3 alb=mix(stein,schnee,s);", "  if(grenze<.99){float gr=mix(.5,rau(q*.9),smoothstep(420.,120.,D))*.5+mix(.5,rau(q*2.3),smoothstep(170.,50.,D))*.3+rau(q*.13)*.4;vec3 gras=mix(vec3(.27,.19,.06),vec3(.15,.155,.035),rau(q*.06))*(.55+.6*gr);stein=mix(stein,gras,(1.-grenze)*smoothstep(.62,.8,n0.y));float rest=smoothstep(.56,.86,rau(q*.05)*.55+rau(q*.21)*.3+gr*.22+grenze*.5+.06*smoothstep(.2,-.2,n0.z));s=max(s,rest*.94*smoothstep(uGrenze-700.,uGrenze-100.,vP.y));}\n  vec3 alb=mix(stein,schnee,s);");
-  F = tausch(F, "uAmbient*ao*(.62+.38*n.y)*1.05", "uAmbient*ao*(.62+.38*n.y+.42*dot(n.xz-n0.xz*.35,normalize(uLichtR.xz+1e-4)))*1.05");
+  F = tausch(F, "uAmbient*ao*(.62+.38*n.y)*1.05", "uAmbient*mix(vec3(ao),mix(vec3(ao),vec3(.97,1.,1.06),.3),s)*(.62+.38*n.y+.42*dot(n.xz-n0.xz*.35,normalize(uLichtR.xz+1e-4)))*1.05");
+  // Felsgrenze aus der Nähe: scharfe Kanten und Schnee in den Ritzen statt verschmierter Übergänge
+  F = tausch(F, "  float s=smoothstep(.50-.07*uNeu,.72-.08*uNeu,steil+", "  float kz=smoothstep(420.,40.,D),ks=mix(.11,.03,kz);if(kz>.01&&fw>.01)steil+=((r3(vP*.55)-.5)*.2+(r3(vP*1.9)-.5)*.13*smoothstep(130.,30.,D)+(r3(vP*6.3)-.5)*.07*smoothstep(40.,8.,D))*kz*fw;\n  float s=smoothstep(.61-.075*uNeu-ks,.61-.075*uNeu+ks,steil+");
+  F = tausch(F, "vec3 t=vP*vec3(.22,.12,.22);", "vec3 t=vP*vec3(.22,.2,.22);");
   BERG.P.bodenS = [V, F];
+  // Aufgewirbelter Schnee liegt im selben Schatten wie der Hang
+  const [sv, sf] = BERG.P.staub; BERG.P.staubS = [tausch(tausch(sv, "out vec3 vP;", "out vec3 vP;uniform sampler2D uSchatten;out float vS;"), "vP=p;", "vP=p;vS=texture(uSchatten,(aP.xz+3584.)/7168.).r;"), tausch(tausch(tausch(sf, "in vec3 vP;", "in vec3 vP;in float vS;"), "(uLichtF*l*(1.-vQ.w)+", "(uLichtF*l*vS*(1.-vQ.w)+"), "a*(lf*l*.95+", "a*(lf*l*.95*vS+")];
   const [bv, bf] = BERG.P.baum; BERG.P.baumS = [tausch(tausch(bv, "layout(location=0)", HSP + "layout(location=0)"), "float y=hNah(b);", "float y=hSp(b);h*=smoothstep(3.,8.,distance(uAug,vec3(b.x,min(max(uAug.y,y),y+h),b.y)));"), bf]; }
 Object.assign(BERG, {ladeFein, Welt, Fahrer, Lotse, GEWAND, SMAX, zufall, wink, drehUm, FEIN});
 }

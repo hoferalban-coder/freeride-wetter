@@ -1,7 +1,7 @@
 // Skispiel, Teil 1c: Fichten aus echten Ästen für die Nähe. Weiter weg übernehmen die Bilder derselben Bäume
 {
 const {vs, kopf, wolk} = BERG.bau, {Berg, SCHATTEN} = BERG, PI = Math.PI, HSP = BERG.P.baumS[0].slice(BERG.P.baumS[0].indexOf("uniform sampler2D uPiste"), BERG.P.baumS[0].indexOf("layout(location=0)")), HOCH = BERG.bau.hoch;
-const NAH0 = 36, NAH1 = 46;
+const NAH0 = 11, NAH1 = 17;
 // Baum mit Höhe 1: Stamm und Astwirtel, jeder Ast ein gebogenes, dachförmig geknicktes Blatt
 function baum(saat) {
   const r = BERG.zufall(saat), v = [], x = [], blatt = (t, a, L, e0, sack, ao) => { const n = 4, b = v.length / 10, ca = Math.cos(a), sa = Math.sin(a), q = r(); let d = .004, y = t, w = e0; for (let i = 0; i <= n; i++) { const f = i / n, br = L * .47; for (const s of [-1, 0, 1]) { const seit = s * br, tief = Math.abs(s) * L * (.20 + .22 * f), nx = -Math.sin(w) + 0, ny = Math.cos(w), sx = s * .5; v.push(ca * d - sa * seit, y - tief, sa * d + ca * seit, ca * nx - sa * sx, ny, sa * nx + ca * sx, .5 + s * .5, f, ao * (.3 + .7 * Math.pow(f, .7)), q); } d += Math.cos(w) * L / n; y += Math.sin(w) * L / n; w += (f < .55 ? -sack : sack * .9) / n * 2; } for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const k = b + i * 3 + s; x.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } };
@@ -20,12 +20,12 @@ void main(){float D=distance(vP,uAug),di=fract(52.9829189*fract(dot(gl_FragCoord
   float dek=1.;vec3 v=normalize(uAug-vP),n,a;float ao=vU.z,sn=0.,du=0.;
   if(vU.x<-.5){n=normalize(vN);a=vec3(.07,.05,.038)*(.6+.8*rau(vec2(atan(n.z,n.x)*5.,vP.y*7.)));a=mix(a,vec3(.8,.85,.9),smoothstep(.55,.8,rau(vec2(vP.y*3.,2.))+dot(n.xz,vec2(.3,.2)))*vM*.7);}
   else{vec4 t=texture(uAst,vU.xy);vec2 gr=vU.xy*1024.;float l=max(0.,.5*log2(max(dot(dFdx(gr),dFdx(gr)),dot(dFdy(gr),dFdy(gr)))));
-    n=normalize(vN);if(dot(n,v)<0.)du=1.;n=normalize(n*.7+vR*.55+vec3(0,.25,0));float g=t.g,sw=mix(1.02,.10,vM);sn=smoothstep(sw,sw+.16,g);float dc=max(t.b,sn*t.a)*(1.+l*.3);dek=clamp((dc-.4)/max(fwidth(dc),.05)+.6,0.,1.);if(dek<.1)discard;sn*=1.-du*.8;
+    n=normalize(vN);if(dot(n,v)<0.)du=1.;n=normalize(n*.7+vR*.55+vec3(0,.25,0));float kl=rau(vU.xy*vec2(26.,19.)+vU.w*57.)*.6+rau(vU.xy*vec2(61.,47.)+vU.w*13.)*.4,g=t.g*(.42+.95*kl)+(t.r-.4)*.35*step(.05,t.g),seite=abs(vU.x*2.-1.),kn=rau(vU.xy*vec2(5.,9.)+vU.w*31.),sw=mix(1.02,.16,vM)+smoothstep(.2,.95,seite+(kn-.5)*.8)*.5+smoothstep(.45,.05,vU.y)*.3;sn=smoothstep(sw,sw+.16,g);float dc=max(t.b,sn*t.a*step(.5,t.b+kl))*(1.+l*.3);dek=clamp((dc-.4)/max(fwidth(dc),.05)+.6,0.,1.);if(dek<.1)discard;sn*=1.-du*.8;
     vec3 px=dFdx(vP),py=dFdy(vP),r1=cross(py,n),r2=cross(n,px);float dt=dot(px,r1);vec3 gd=sign(dt)*(dFdx(g)*r1+dFdy(g)*r2);if(l<2.5)n=normalize(mix(n,normalize(max(abs(dt),1e-7)*n-gd*.05*vU.z),sn*.8));
-    a=mix(vec3(.020,.036,.018),vec3(.060,.085,.034),fract(vU.w*3.7))*(.45+1.5*t.r);float kr=rau(vU.xy*42.+vU.w*9.)*.6+rau(vU.xy*110.)*.4;sn*=smoothstep(-.1,.35,g*1.3+kr-.55);a=mix(a,vec3(.86,.9,.95)*(.72+.3*smoothstep(.1,.75,g)),sn);}
+    a=mix(vec3(.016,.028,.017),vec3(.040,.054,.027),fract(vU.w*3.7))*(.4+1.4*t.r);a=mix(a,vec3(.62,.67,.72),.22*vM*smoothstep(.35,.8,g)*(1.-du));ao*=mix(1.,.5,smoothstep(.25,1.,seite))*mix(.22,1.,smoothstep(.12,.8,vU.y));float kr=rau(vU.xy*42.+vU.w*9.)*.6+rau(vU.xy*110.)*.4;sn*=smoothstep(-.1,.35,g*1.3+kr-.55);a=mix(a,vec3(.86,.9,.95)*(.55+.42*smoothstep(.15,.8,g))*(.8+.25*kn),sn);}
   float sch=vS*mix(.3,1.,wolkenschatten(vP))*karte2(vP+uLichtR*(.25+.3*vU.y)),nl=dot(n,uLichtR),d=max(nl*.8+.2,0.),dl=pow(max(dot(-v,uLichtR),0.),3.);
-  vec3 bo=(uLichtF*max(uLichtR.y,0.)*.5*vS+uAmbient*.5)*max(.5-.5*n.y,0.),li=uLichtF*d*sch*(.45+.55*ao)+(uAmbient*(.6+.4*n.y)+bo)*(.18+.82*ao)*mix(1.,.55,du);
-  vec3 c=a*li+(1.-sn)*vec3(.05,.09,.02)*uLichtF*dl*sch*.8*ao+sn*uLichtF*sch*pow(max(dot(n,normalize(v+uLichtR)),0.),30.)*.06;o=vec4(aus(dunst(c,vP)),dek);}`];
+  vec3 bo=(uLichtF*max(uLichtR.y,0.)*.5*vS+uAmbient*.5)*max(.5-.5*n.y,0.),li=uLichtF*d*sch*(.16+.84*ao)+(uAmbient*(.6+.4*n.y)+bo)*(.18+.82*ao)*mix(1.,.55,du);
+  vec3 c=a*li+(1.-sn)*vec3(.03,.045,.014)*uLichtF*dl*sch*.6*ao+sn*uLichtF*sch*pow(max(dot(n,normalize(v+uLichtR)),0.),30.)*.06;o=vec4(aus(dunst(c,vP)),dek);}`];
 // Bilder der Bäume: gleiche Beleuchtung, im Nahbereich ausgeblendet, mit Schattenkarte
 BERG.P.baumS[1] = BERG.P.baumS[1].replace("in vec3 vP,vR,vZ;", SCHATTEN + "in vec3 vP,vR,vZ;").replace("void main(){", `void main(){float Dn=distance(vP,uAug);if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(${NAH0}.,${NAH1}.,Dn))discard;`).replace("uLichtF*d*vS*", "uLichtF*d*vS*(Dn<240.?karte2(vP+uLichtR*.4):1.)*");
 { const w = (a, b) => { if (!BERG.P.baumS[1].includes(a)) throw new Error("Baum: " + a); BERG.P.baumS[1] = BERG.P.baumS[1].replace(a, b); }; w("vec2(512.,256.)", "vec2(1024.,512.)"); w("if(t.a*(1.+l*.32)<.45)discard;", "float dc=t.a*(1.+l*.32),dek=clamp((dc-.45)/max(fwidth(dc),.05)+.6,0.,1.);if(dek<.1)discard;"); w("clamp((dc-.45)/max(fwidth(dc),.05)+.6,0.,1.);", `clamp((dc-.45)/max(fwidth(dc),.05)+.6,0.,1.);
